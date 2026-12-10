@@ -131,6 +131,12 @@ pub struct GenerateConfig {
     /// Forwarded to openapi-generator-cli's `--git-repo-id`. Pairs with
     /// `git-user-id` to produce a fully-qualified module path.
     pub openapi_git_repo_id: Option<String>,
+    pub twin_targets: Vec<String>,
+    pub twin_overlay: Option<String>,
+    pub twin_catalog: Option<String>,
+    pub twin_group_by: Option<String>,
+    pub teom_home: Option<String>,
+    pub twin_versions: Option<String>,
 }
 
 impl Default for GenerateConfig {
@@ -292,6 +298,12 @@ pub fn merge_with_cli(manifest: Option<&Manifest>, cli: &CliArgs) -> GenerateCon
         openapi_additional_properties: cli.additional_properties.clone(),
         openapi_git_user_id: cli.git_user_id.clone(),
         openapi_git_repo_id: cli.git_repo_id.clone(),
+        twin_targets: parse_csv_or(cli.twin.as_deref(), None),
+        twin_overlay: cli.overlay.clone(),
+        twin_catalog: cli.catalog.clone(),
+        twin_group_by: cli.group_by.clone(),
+        teom_home: cli.teom_home.clone(),
+        twin_versions: cli.twin_versions.clone(),
     }
 }
 

@@ -25,6 +25,10 @@ trait TaskRunner: Send + 'static {
     fn binary_name(&self) -> &'static str;
     /// Build the full argument list for the subprocess.
     fn build_args(&self) -> Vec<String>;
+    /// A second command run only when the first succeeds.
+    fn then(&self) -> Option<(String, Vec<String>)> {
+        None
+    }
 }
 
 /// Execute any task that implements [`TaskRunner`] as an async subprocess.
@@ -37,6 +41,7 @@ async fn execute_task(
     output_dir: String,
     binary_name: String,
     args: Vec<String>,
+    then: Option<(String, Vec<String>)>,
 ) -> Result<TaskResult> {
     println!(
         "  {} [{category}/{name}] {binary_name} {name}",
@@ -58,7 +63,23 @@ async fn execute_task(
             .status()
             .await
             .with_context(|| format!("spawning {binary_name} for {name}"))?;
-        status.success()
+        match (status.success(), then) {
+            (true, Some((next, next_args))) => match which::which(&next) {
+                Ok(bin) => Command::new(bin)
+                    .args(&next_args)
+                    .stdout(std::process::Stdio::null())
+                    .stderr(std::process::Stdio::piped())
+                    .status()
+                    .await
+                    .with_context(|| format!("spawning {next} for {name}"))?
+                    .success(),
+                Err(_) => {
+                    tracing::warn!(target = name, "{next} not found in PATH");
+                    false
+                }
+            },
+            (ok, _) => ok,
+        }
     } else {
         tracing::warn!(target = name, "{binary_name} not found in PATH — skipping");
         false
@@ -80,6 +101,7 @@ async fn run_task(task: Box<dyn TaskRunner>) -> Result<TaskResult> {
         task.output_dir().to_string(),
         task.binary_name().to_string(),
         task.build_args(),
+        task.then(),
     )
     .await
 }
@@ -191,6 +213,30 @@ pub struct Args {
     /// `--git-user-id` to produce a fully-qualified module path.
     #[arg(long)]
     pub git_repo_id: Option<String>,
+
+    /// Comma-separated twin IR targets or "all" (`teom-ir`)
+    #[arg(long)]
+    pub twin: Option<String>,
+
+    /// OpenAPI Overlay applied before the spec is read (twin)
+    #[arg(long)]
+    pub overlay: Option<String>,
+
+    /// Family catalog directory: resource TOMLs and provider.toml (twin)
+    #[arg(long)]
+    pub catalog: Option<String>,
+
+    /// Operation extension whose value groups operations in the parts (twin)
+    #[arg(long)]
+    pub group_by: Option<String>,
+
+    /// Checkout of the teom repository whose bin/ir.b assembles the IR (twin)
+    #[arg(long)]
+    pub teom_home: Option<String>,
+
+    /// Pinned versions the IR's provenance records, `takumi=x.y.z,iac_forge=x.y.z` (twin)
+    #[arg(long)]
+    pub twin_versions: Option<String>,
 }
 
 /// Run the generate command.
@@ -228,6 +274,7 @@ pub async fn run(args: Args) -> Result<()> {
     // through serde_yaml + serde_json once, up front, and pointing every
     // downstream task at the converted JSON path. The original spec is
     // never mutated.
+    let original_spec = config.spec.clone();
     config.spec = ensure_json_spec(&config.spec, &config.output_dir)?;
 
     // Resolve "all" targets into the full set of names per category.
@@ -240,6 +287,7 @@ pub async fn run(args: Args) -> Result<()> {
     let mcp_targets = resolve_targets(&config.mcp_targets, Category::Mcp);
     let grpc_targets = resolve_targets(&config.grpc_targets, Category::Grpc);
     let completion_targets = resolve_targets(&config.completion_targets, Category::Completion);
+    let twin_targets = resolve_targets(&config.twin_targets, Category::Twin);
 
     let total = sdks.len()
         + servers.len()
@@ -249,7 +297,8 @@ pub async fn run(args: Args) -> Result<()> {
         + helm_targets.len()
         + mcp_targets.len()
         + grpc_targets.len()
-        + completion_targets.len();
+        + completion_targets.len()
+        + twin_targets.len();
 
     if total == 0 {
         bail!(
@@ -298,6 +347,9 @@ pub async fn run(args: Args) -> Result<()> {
     }
     for name in &completion_targets {
         tasks.push(Box::new(build_completion_task(name, &config)));
+    }
+    for name in &twin_targets {
+        tasks.push(Box::new(build_teom_ir_task(name, &original_spec, &config)?));
     }
 
     if config.parallel {
@@ -379,6 +431,122 @@ fn push_optional(args: &mut Vec<String>, flag: &str, value: Option<&String>) {
         args.push(String::from(flag));
         args.push(v.clone());
     }
+}
+
+/// The `teom-ir` backend: `iac-forge teom-ir` writes the parts from the original spec, the overlay
+/// and the catalog; then teom's `bin/ir.b` hashes those inputs and writes TEOM-IR.
+#[derive(Debug)]
+struct TeomIrTask {
+    name: String,
+    spec: String,
+    overlay: Option<String>,
+    catalog: String,
+    catalog_files: Vec<String>,
+    group_by: Option<String>,
+    teom_home: String,
+    takumi: String,
+    iac_forge: String,
+    output_dir: String,
+}
+
+impl TeomIrTask {
+    fn parts(&self) -> String {
+        format!("{}/teom-ir.parts.json", self.output_dir)
+    }
+}
+
+impl TaskRunner for TeomIrTask {
+    fn name(&self) -> &str {
+        &self.name
+    }
+    fn category(&self) -> &'static str {
+        "twin"
+    }
+    fn output_dir(&self) -> &str {
+        &self.output_dir
+    }
+    fn binary_name(&self) -> &'static str {
+        "iac-forge"
+    }
+    fn build_args(&self) -> Vec<String> {
+        let mut args = vec![
+            String::from("teom-ir"),
+            String::from("--spec"),
+            self.spec.clone(),
+            String::from("--catalog"),
+            self.catalog.clone(),
+            String::from("--output"),
+            self.parts(),
+        ];
+        push_optional(&mut args, "--overlay", self.overlay.as_ref());
+        push_optional(&mut args, "--group-by", self.group_by.as_ref());
+        args
+    }
+    fn then(&self) -> Option<(String, Vec<String>)> {
+        Some((
+            String::from("blue"),
+            vec![
+                String::from("run"),
+                format!("{}/bin/ir.b", self.teom_home),
+                String::from("--parts"),
+                self.parts(),
+                String::from("--spec"),
+                self.spec.clone(),
+                String::from("--overlay"),
+                self.overlay.clone().unwrap_or_default(),
+                String::from("--catalog"),
+                self.catalog_files.join(","),
+                String::from("--generator"),
+                String::from(env!("CARGO_PKG_VERSION")),
+                String::from("--takumi"),
+                self.takumi.clone(),
+                String::from("--iac-forge"),
+                self.iac_forge.clone(),
+                String::from("--out"),
+                format!("{}/teom-ir.json", self.output_dir),
+            ],
+        ))
+    }
+}
+
+fn twin_version(versions: Option<&String>, key: &str) -> Result<String> {
+    versions
+        .into_iter()
+        .flat_map(|v| v.split(','))
+        .find_map(|kv| kv.strip_prefix(key).and_then(|r| r.strip_prefix('=')))
+        .map(String::from)
+        .with_context(|| format!("--twin-versions names no {key}=x.y.z"))
+}
+
+fn build_teom_ir_task(name: &str, original_spec: &str, config: &GenerateConfig) -> Result<TeomIrTask> {
+    let catalog = config
+        .twin_catalog
+        .clone()
+        .context("the teom-ir backend needs --catalog")?;
+    let teom_home = config
+        .teom_home
+        .clone()
+        .context("the teom-ir backend needs --teom-home")?;
+    let mut catalog_files: Vec<String> = std::fs::read_dir(&catalog)
+        .with_context(|| format!("reading catalog {catalog}"))?
+        .filter_map(std::result::Result::ok)
+        .map(|e| e.path())
+        .filter(|p| p.extension().is_some_and(|x| x == "toml"))
+        .map(|p| p.display().to_string())
+        .collect();
+    catalog_files.sort();
+    Ok(TeomIrTask {
+        name: name.to_string(),
+        spec: original_spec.to_string(),
+        overlay: config.twin_overlay.clone(),
+        catalog,
+        catalog_files,
+        group_by: config.twin_group_by.clone(),
+        teom_home,
+        takumi: twin_version(config.twin_versions.as_ref(), "takumi")?,
+        iac_forge: twin_version(config.twin_versions.as_ref(), "iac_forge")?,
+        output_dir: format!("{}/twin/{name}", config.output_dir),
+    })
 }
 
 /// Return a path to a JSON spec usable by openapi-generator-cli. If the input
@@ -1758,5 +1926,44 @@ mod tests {
             output_dir: "./out".to_string(),
             ..GenerateConfig::default()
         }
+    }
+
+    #[test]
+    fn teom_ir_task_reads_the_original_spec_and_chains_the_blue_assembly() {
+        let dir = std::env::temp_dir().join(format!("forge-gen-twin-{}", std::process::id()));
+        let cat = dir.join("catalog");
+        std::fs::create_dir_all(&cat).unwrap();
+        std::fs::write(cat.join("provider.toml"), "").unwrap();
+        std::fs::write(cat.join("things.toml"), "").unwrap();
+        std::fs::write(cat.join("README.md"), "").unwrap();
+        let config = GenerateConfig {
+            twin_targets: vec![String::from("teom-ir")],
+            twin_overlay: Some(String::from("overlay.json")),
+            twin_catalog: Some(cat.display().to_string()),
+            twin_group_by: Some(String::from("x-docs-category")),
+            teom_home: Some(String::from("/teom")),
+            twin_versions: Some(String::from("takumi=0.1.7,iac_forge=0.2.3")),
+            ..make_config()
+        };
+        let task = build_teom_ir_task("teom-ir", "api.yaml", &config).unwrap();
+        assert_eq!(task.binary_name(), "iac-forge");
+        assert_eq!(task.category(), "twin");
+        let args = task.build_args();
+        assert_eq!(&args[..3], &["teom-ir", "--spec", "api.yaml"]);
+        assert!(args.windows(2).any(|w| w == ["--group-by", "x-docs-category"]));
+        let (next, next_args) = task.then().unwrap();
+        assert_eq!(next, "blue");
+        assert_eq!(next_args[1], "/teom/bin/ir.b");
+        let catalog = &next_args[next_args.iter().position(|a| a == "--catalog").unwrap() + 1];
+        assert!(catalog.ends_with("provider.toml") || catalog.contains("provider.toml,"));
+        assert_eq!(catalog.split(',').count(), 2);
+        assert!(next_args.windows(2).any(|w| w == ["--takumi", "0.1.7"]));
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
+    fn teom_ir_task_without_versions_or_catalog_is_refused() {
+        let config = GenerateConfig { teom_home: Some(String::from("/t")), ..make_config() };
+        assert!(build_teom_ir_task("teom-ir", "api.yaml", &config).is_err());
     }
 }

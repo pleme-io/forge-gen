@@ -20,6 +20,7 @@ pub enum Category {
     Mcp,
     Grpc,
     Completion,
+    Twin,
 }
 
 impl Category {
@@ -34,6 +35,7 @@ impl Category {
         Self::Mcp,
         Self::Grpc,
         Self::Completion,
+        Self::Twin,
     ];
 
     /// Lowercase string representation matching the canonical CLI form.
@@ -49,6 +51,7 @@ impl Category {
             Self::Mcp => "mcp",
             Self::Grpc => "grpc",
             Self::Completion => "completion",
+            Self::Twin => "twin",
         }
     }
 }
@@ -67,6 +70,7 @@ impl std::str::FromStr for Category {
             "mcp" => Ok(Self::Mcp),
             "grpc" => Ok(Self::Grpc),
             "completion" | "completions" => Ok(Self::Completion),
+            "twin" | "twins" => Ok(Self::Twin),
             _ => Err(ParseCategoryError {
                 input: s.to_string(),
             }),
@@ -92,6 +96,7 @@ impl fmt::Display for Category {
             Self::Mcp => write!(f, "MCP"),
             Self::Grpc => write!(f, "gRPC"),
             Self::Completion => write!(f, "Completion"),
+            Self::Twin => write!(f, "Twin"),
         }
     }
 }
@@ -112,7 +117,7 @@ pub struct GeneratorInfo {
 
 /// Full static registry of every supported generator.
 ///
-/// 52 generators across 9 categories: SDK (28), Server (5), Schema (4),
+/// 53 generators across 10 categories: SDK (28), Server (5), Schema (4),
 /// Doc (4), `IaC` (6), Helm (1), MCP (1), gRPC (1), Completion (2).
 pub static REGISTRY: &[GeneratorInfo] = &[
     // ── Client SDKs ──────────────────────────────────────────────────
@@ -435,6 +440,12 @@ pub static REGISTRY: &[GeneratorInfo] = &[
         generator: "fish",
         category: Category::Completion,
         description: "Fish shell completion file",
+    },
+    GeneratorInfo {
+        name: "teom-ir",
+        generator: "teom-ir",
+        category: Category::Twin,
+        description: "TEOM-IR: takumi and iac-forge IR with teom annotations (iac-forge teom-ir, then teom bin/ir.b)",
     },
 ];
 
@@ -955,8 +966,8 @@ mod tests {
     }
 
     #[test]
-    fn total_registry_count_is_52() {
-        assert_eq!(REGISTRY.len(), 52);
+    fn total_registry_count_is_53() {
+        assert_eq!(REGISTRY.len(), 53);
     }
 
     // ── GeneratorInfo field correctness: spot-check representative entries ──
@@ -1061,7 +1072,7 @@ mod tests {
 
     #[test]
     fn category_all_contains_every_variant() {
-        assert_eq!(Category::ALL.len(), 9);
+        assert_eq!(Category::ALL.len(), 10);
         assert!(Category::ALL.contains(&Category::Sdk));
         assert!(Category::ALL.contains(&Category::Grpc));
         assert!(Category::ALL.contains(&Category::Completion));
@@ -1095,5 +1106,12 @@ mod tests {
     fn category_into_static_str() {
         let s: &'static str = Category::Helm.into();
         assert_eq!(s, "helm");
+    }
+
+    #[test]
+    fn twin_category_holds_teom_ir() {
+        assert_eq!(names_for_category(Category::Twin), vec!["teom-ir"]);
+        assert_eq!("twin".parse::<Category>().unwrap(), Category::Twin);
+        assert_eq!(Category::Twin.to_string(), "Twin");
     }
 }

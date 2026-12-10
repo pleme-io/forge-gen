@@ -936,6 +936,7 @@ mod tests {
             openapi_additional_properties: None,
             openapi_git_user_id: None,
             openapi_git_repo_id: None,
+            ..GenerateConfig::default()
         };
         let task = build_openapi_task("go", "sdk", &config);
         assert_eq!(task.name, "go");
@@ -973,6 +974,7 @@ mod tests {
             openapi_additional_properties: None,
             openapi_git_user_id: None,
             openapi_git_repo_id: None,
+            ..GenerateConfig::default()
         };
         let task = build_completion_task("skim-tab", &config);
         assert_eq!(task.name, "skim-tab");

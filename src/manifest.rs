@@ -168,6 +168,12 @@ impl Default for GenerateConfig {
             openapi_additional_properties: None,
             openapi_git_user_id: None,
             openapi_git_repo_id: None,
+            twin_targets: Vec::new(),
+            twin_overlay: None,
+            twin_catalog: None,
+            twin_group_by: None,
+            teom_home: None,
+            twin_versions: None,
         }
     }
 }
@@ -298,7 +304,7 @@ pub fn merge_with_cli(manifest: Option<&Manifest>, cli: &CliArgs) -> GenerateCon
         openapi_additional_properties: cli.additional_properties.clone(),
         openapi_git_user_id: cli.git_user_id.clone(),
         openapi_git_repo_id: cli.git_repo_id.clone(),
-        twin_targets: parse_csv_or(cli.twin.as_deref(), None),
+        twin_targets: parse_csv_or::<TargetList>(cli.twin.as_deref(), None),
         twin_overlay: cli.overlay.clone(),
         twin_catalog: cli.catalog.clone(),
         twin_group_by: cli.group_by.clone(),
@@ -392,6 +398,12 @@ mod tests {
             additional_properties: None,
             git_user_id: None,
             git_repo_id: None,
+            twin: None,
+            overlay: None,
+            catalog: None,
+            group_by: None,
+            teom_home: None,
+            twin_versions: None,
         }
     }
 

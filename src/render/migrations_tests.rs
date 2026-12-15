@@ -25,6 +25,7 @@ fn request(dir: &Path, check: bool) -> Request {
         template_dir: None,
         properties: BTreeMap::new(),
         check,
+        layout: crate::render::Layout::Single,
     }
 }
 
@@ -43,6 +44,7 @@ fn the_committed_example_has_no_drift() {
         template_dir: None,
         properties: BTreeMap::new(),
         check: true,
+        layout: crate::render::Layout::Single,
     });
     assert_eq!(receipt.status, Status::Clean, "{receipt:?}");
     assert_eq!(receipt.inputs, 3);

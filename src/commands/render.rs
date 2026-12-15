@@ -3,7 +3,7 @@ use std::path::{Path, PathBuf};
 
 use serde::Deserialize;
 
-use crate::render::{self, Receipt, Request, Status};
+use crate::render::{self, Layout, Receipt, Request, Status};
 
 #[derive(clap::Args, Debug)]
 pub struct Args {
@@ -30,6 +30,9 @@ pub struct Args {
 
     #[arg(long)]
     pub check: bool,
+
+    #[arg(long)]
+    pub per_family: bool,
 }
 
 #[derive(Debug, Deserialize)]
@@ -48,6 +51,8 @@ struct Entry {
     template_dir: Option<String>,
     #[serde(default)]
     properties: BTreeMap<String, String>,
+    #[serde(default)]
+    layout: Option<String>,
 }
 
 #[derive(Debug, thiserror::Error)]
@@ -62,6 +67,8 @@ pub enum RenderArgsError {
     Missing(&'static str),
     #[error("--manifest and --{0} are exclusive")]
     Exclusive(&'static str),
+    #[error("{0}: render.{1}: {2}")]
+    Layout(String, String, String),
     #[error(transparent)]
     Render(#[from] render::RenderError),
 }
@@ -76,6 +83,7 @@ pub fn requests(args: &Args) -> Result<Vec<Request>, RenderArgsError> {
                 ("package", args.package.is_some()),
                 ("template-dir", args.template_dir.is_some()),
                 ("property", !args.properties.is_empty()),
+                ("per-family", args.per_family),
             ];
             if let Some((flag, _)) = direct.iter().find(|(_, set)| *set) {
                 return Err(RenderArgsError::Exclusive(flag));
@@ -90,6 +98,11 @@ pub fn requests(args: &Args) -> Result<Vec<Request>, RenderArgsError> {
             template_dir: args.template_dir.as_ref().map(PathBuf::from),
             properties: render::parse_properties(&args.properties)?,
             check: args.check,
+            layout: if args.per_family {
+                Layout::PerFamily
+            } else {
+                Layout::Single
+            },
         }]),
     }
 }
@@ -104,25 +117,34 @@ pub fn from_manifest(path: &Path, check: bool) -> Result<Vec<Request>, RenderArg
         return Err(RenderArgsError::Empty(shown));
     }
     let base = path.parent().unwrap_or_else(|| Path::new(""));
-    Ok(manifest
+    manifest
         .render
         .into_iter()
-        .map(|(target, entry)| Request {
-            target,
-            input: base.join(entry.input),
-            out: base.join(entry.out),
-            package: entry.package,
-            template_dir: entry.template_dir.map(|d| base.join(d)),
-            properties: entry.properties,
-            check,
+        .map(|(target, entry)| {
+            let layout = match entry.layout.as_deref() {
+                None => Layout::Single,
+                Some(raw) => raw
+                    .parse()
+                    .map_err(|e| RenderArgsError::Layout(shown.clone(), target.clone(), e))?,
+            };
+            Ok(Request {
+                target,
+                input: base.join(entry.input),
+                out: base.join(entry.out),
+                package: entry.package,
+                template_dir: entry.template_dir.map(|d| base.join(d)),
+                properties: entry.properties,
+                check,
+                layout,
+            })
         })
-        .collect())
+        .collect()
 }
 
 #[must_use]
 pub fn run(args: &Args) -> u8 {
     let receipts: Vec<Receipt> = match requests(args) {
-        Ok(requests) => requests.iter().map(render::execute).collect(),
+        Ok(requests) => requests.iter().flat_map(render::execute_all).collect(),
         Err(e) => vec![Receipt {
             target: args.target.clone().unwrap_or_default(),
             out: args.out.clone().unwrap_or_default(),
@@ -160,6 +182,7 @@ mod tests {
             properties: Vec::new(),
             manifest: None,
             check: false,
+            per_family: false,
         }
     }
 
@@ -236,6 +259,24 @@ mod tests {
             .unwrap_err()
             .to_string()
             .contains("templateDirs"));
+    }
+
+    #[test]
+    fn layout_comes_from_the_flag_or_the_manifest() {
+        let mut a = args();
+        a.target = Some(String::from("go-ops"));
+        a.input = Some(String::from("spec/ops"));
+        a.out = Some(String::from("ops"));
+        a.package = Some(String::from("ops"));
+        a.per_family = true;
+        assert_eq!(requests(&a).unwrap()[0].layout, Layout::PerFamily);
+        let dir = std::env::temp_dir().join(format!("forge-gen-render-layout-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let path = dir.join("forge-gen.toml");
+        std::fs::write(&path, "[render.go-ops]\ninput = \"a\"\nout = \"b\"\npackage = \"c\"\nlayout = \"per-family\"\n").unwrap();
+        assert_eq!(from_manifest(&path, false).unwrap()[0].layout, Layout::PerFamily);
+        std::fs::write(&path, "[render.go-ops]\ninput = \"a\"\nout = \"b\"\npackage = \"c\"\nlayout = \"flat\"\n").unwrap();
+        assert!(from_manifest(&path, false).unwrap_err().to_string().contains("layout \"flat\" is not one of single, per-family"));
     }
 
     #[test]

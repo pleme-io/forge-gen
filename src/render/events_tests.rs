@@ -26,6 +26,7 @@ fn request(input: PathBuf, out: PathBuf, check: bool) -> Request {
         template_dir: None,
         properties: BTreeMap::new(),
         check,
+        layout: crate::render::Layout::Single,
     }
 }
 

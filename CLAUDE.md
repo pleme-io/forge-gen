@@ -125,6 +125,7 @@ Targets rendered in-process (minijinja) from a spec directory into one Go file.
 forge-gen render --target <t> --input <dir> --out <file.go> --package <pkg> \
   [--template-dir <dir>] [--property k=v ...] [--check]
 forge-gen render --manifest forge-gen.toml [--check]
+forge-gen render --target go-ops ... --per-family    # go-ops only; manifest: layout = "per-family"
 ```
 
 ```toml
@@ -237,6 +238,8 @@ Output: `Verb`, `MaskKind` (one const per kind, `MaskNone` = absent), `Param`, `
 Mask kinds: the closed column set comes from the `maskKinds` property (default `full,partial,hash`); a row field's `mask` outside it is refused, and so is a mask on a param.
 Refused: a verb other than get/list, an empty row, both `row` and `returns`, a bad `caps` value or key, repeated mask categories or deny entries, a param that becomes `Validate`, an op without name or id, two ops that become one `Reader` method or one name, a generated type that another declaration names, a file name that is not `<family>.yaml`, unknown keys. Field types as `go-events`.
 Templates: `file.go.j2`, `op.j2`, `validate_field.j2`; `families`, `o.ext`, `f.ext`, `o.caps`, `o.spec_literal` are in the context.
+
+Per-family layout: `--per-family` or `layout = "per-family"` in the manifest entry. `--out` is then a directory, each family renders to `<out>/<family>/zz_generated.go` as `package <family>` with its own `Spec` types, `Specs` and `Reader`, and one receipt per family. A `<out>/*/zz_generated.go` that no family declares is reported as `drift` in both modes and is never deleted. A family that is a Go keyword is refused. Example: `examples/ops-per-family`. Other targets refuse the layout.
 
 ## Design Decisions
 

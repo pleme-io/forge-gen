@@ -4,7 +4,7 @@ use std::path::{Path, PathBuf};
 use serde::{Deserialize, Serialize};
 
 use super::go::{self, Field, FieldSpec, Rules, TypeDeclSpec, Types};
-use super::{Plan, RenderError, Target, sorted_files};
+use super::{Layout, Plan, RenderError, Target, Unit, sorted_files};
 
 pub struct GoOps;
 
@@ -534,6 +534,43 @@ impl Target for GoOps {
             locks: Vec::new(),
             inputs,
         })
+    }
+
+    fn units(
+        &self,
+        input: &Path,
+        properties: &BTreeMap<String, String>,
+        layout: Layout,
+    ) -> Result<Vec<Unit>, RenderError> {
+        if layout == Layout::Single {
+            return Ok(vec![Unit {
+                subdir: None,
+                package: None,
+                plan: self.plan(input, properties)?,
+            }]);
+        }
+        let settings = Settings::from(properties)?;
+        load_all(input, &settings)?
+            .into_iter()
+            .map(|entry| {
+                let family = entry.1.family.clone();
+                if go::is_keyword(&family) {
+                    return Err(RenderError::input(
+                        &entry.0,
+                        format!("family {family:?} is a Go keyword and cannot name a package"),
+                    ));
+                }
+                Ok(Unit {
+                    subdir: Some(family.clone()),
+                    package: Some(family),
+                    plan: Plan {
+                        context: assemble(vec![entry], &settings)?,
+                        locks: Vec::new(),
+                        inputs: 1,
+                    },
+                })
+            })
+            .collect()
     }
 }
 

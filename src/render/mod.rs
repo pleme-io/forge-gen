@@ -29,6 +29,8 @@ pub enum RenderError {
     Property { entry: String },
     #[error("{}: {reason}", path.display())]
     Output { path: PathBuf, reason: String },
+    #[error("target {target} has no {layout} layout")]
+    Layout { target: String, layout: String },
 }
 
 impl RenderError {
@@ -88,6 +90,24 @@ pub trait Target: Sync {
     }
     fn plan(&self, input: &Path, properties: &BTreeMap<String, String>)
     -> Result<Plan, RenderError>;
+    fn units(
+        &self,
+        input: &Path,
+        properties: &BTreeMap<String, String>,
+        layout: Layout,
+    ) -> Result<Vec<Unit>, RenderError> {
+        match layout {
+            Layout::Single => Ok(vec![Unit {
+                subdir: None,
+                package: None,
+                plan: self.plan(input, properties)?,
+            }]),
+            other => Err(RenderError::Layout {
+                target: self.name().to_string(),
+                layout: other.as_str().to_string(),
+            }),
+        }
+    }
 }
 
 pub static TARGETS: &[&dyn Target] = &[&events::GoEvents, &migrations::GoMigrations, &ops::GoOps];
@@ -290,6 +310,45 @@ pub fn sha256_hex(bytes: &[u8]) -> String {
     digest.iter().map(|b| format!("{b:02x}")).collect()
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum Layout {
+    #[default]
+    Single,
+    PerFamily,
+}
+
+impl Layout {
+    #[must_use]
+    pub const fn as_str(self) -> &'static str {
+        match self {
+            Self::Single => "single",
+            Self::PerFamily => "per-family",
+        }
+    }
+}
+
+impl std::str::FromStr for Layout {
+    type Err = String;
+
+    fn from_str(s: &str) -> Result<Self, Self::Err> {
+        match s {
+            "single" => Ok(Self::Single),
+            "per-family" => Ok(Self::PerFamily),
+            other => Err(format!("layout {other:?} is not one of single, per-family")),
+        }
+    }
+}
+
+pub const UNIT_FILE: &str = "zz_generated.go";
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct Unit {
+    pub subdir: Option<String>,
+    pub package: Option<String>,
+    pub plan: Plan,
+}
+
 #[derive(Debug, Clone)]
 pub struct Request {
     pub target: String,
@@ -299,6 +358,7 @@ pub struct Request {
     pub template_dir: Option<PathBuf>,
     pub properties: BTreeMap<String, String>,
     pub check: bool,
+    pub layout: Layout,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
@@ -333,36 +393,128 @@ pub struct Receipt {
     pub problems: Vec<String>,
 }
 
-#[must_use]
-pub fn execute(request: &Request) -> Receipt {
-    match target(&request.target) {
-        Ok(t) => execute_with(t, request),
-        Err(e) => Receipt {
-            target: request.target.clone(),
-            out: request.out.display().to_string(),
-            mode: if request.check { "check" } else { "write" },
-            status: Status::Error,
-            inputs: 0,
-            sha256: None,
-            problems: vec![e.to_string()],
-        },
-    }
-}
-
-#[must_use]
-pub fn execute_with(target: &dyn Target, request: &Request) -> Receipt {
-    let mut receipt = Receipt {
+fn receipt(request: &Request, out: &Path) -> Receipt {
+    Receipt {
         target: request.target.clone(),
-        out: request.out.display().to_string(),
+        out: out.display().to_string(),
         mode: if request.check { "check" } else { "write" },
         status: Status::Error,
         inputs: 0,
         sha256: None,
         problems: Vec::new(),
+    }
+}
+
+fn failed(request: &Request, e: &RenderError) -> Vec<Receipt> {
+    let mut r = receipt(request, &request.out);
+    r.problems.push(e.to_string());
+    vec![r]
+}
+
+fn worst(receipts: Vec<Receipt>) -> Receipt {
+    let mut worst: Option<Receipt> = None;
+    for r in receipts {
+        if worst
+            .as_ref()
+            .is_none_or(|w| r.status.exit_code() > w.status.exit_code())
+        {
+            worst = Some(r);
+        }
+    }
+    worst.unwrap_or(Receipt {
+        target: String::new(),
+        out: String::new(),
+        mode: "write",
+        status: Status::Error,
+        inputs: 0,
+        sha256: None,
+        problems: vec![String::from("no output units")],
+    })
+}
+
+#[must_use]
+pub fn execute_all(request: &Request) -> Vec<Receipt> {
+    match target(&request.target) {
+        Ok(t) => execute_target(t, request),
+        Err(e) => failed(request, &e),
+    }
+}
+
+#[must_use]
+pub fn execute(request: &Request) -> Receipt {
+    worst(execute_all(request))
+}
+
+#[must_use]
+pub fn execute_with(target: &dyn Target, request: &Request) -> Receipt {
+    worst(execute_target(target, request))
+}
+
+#[must_use]
+pub fn execute_target(target: &dyn Target, request: &Request) -> Vec<Receipt> {
+    let external = match &request.template_dir {
+        Some(dir) => match read_template_dir(dir) {
+            Ok(t) => t,
+            Err(e) => return failed(request, &e),
+        },
+        None => BTreeMap::new(),
     };
-    match produce(target, request) {
-        Ok((rendered, previous, inputs, violations)) => {
-            receipt.inputs = inputs;
+    let units = match target.units(&request.input, &request.properties, request.layout) {
+        Ok(u) => u,
+        Err(e) => return failed(request, &e),
+    };
+    let mut receipts: Vec<Receipt> = units
+        .iter()
+        .map(|unit| execute_unit(target, request, &external, unit))
+        .collect();
+    if request.layout != Layout::Single {
+        receipts.extend(orphans(request, &units));
+    }
+    receipts
+}
+
+fn unit_out(request: &Request, unit: &Unit) -> PathBuf {
+    match &unit.subdir {
+        Some(sub) => request.out.join(sub).join(UNIT_FILE),
+        None => request.out.clone(),
+    }
+}
+
+fn orphans(request: &Request, units: &[Unit]) -> Vec<Receipt> {
+    let declared: Vec<PathBuf> = units.iter().map(|u| unit_out(request, u)).collect();
+    let Ok(entries) = std::fs::read_dir(&request.out) else {
+        return Vec::new();
+    };
+    let mut found: Vec<PathBuf> = entries
+        .filter_map(Result::ok)
+        .map(|e| e.path().join(UNIT_FILE))
+        .filter(|p| p.is_file() && !declared.contains(p))
+        .collect();
+    found.sort();
+    found
+        .into_iter()
+        .map(|path| {
+            let mut r = receipt(request, &path);
+            r.status = Status::Drift;
+            r.problems
+                .push(String::from("no family declares this generated file; remove it"));
+            r
+        })
+        .collect()
+}
+
+fn execute_unit(
+    target: &dyn Target,
+    request: &Request,
+    external: &BTreeMap<String, String>,
+    unit: &Unit,
+) -> Receipt {
+    let out = unit_out(request, unit);
+    let mut receipt = receipt(request, &out);
+    let package = unit.package.as_deref().unwrap_or(&request.package);
+    match produce(target, &unit.plan, &out, package, request, external) {
+        Ok((rendered, previous, violations)) => {
+            receipt.inputs = unit.plan.inputs;
             receipt.sha256 = Some(sha256_hex(rendered.as_bytes()));
             if !violations.is_empty() {
                 receipt.status = Status::Frozen;
@@ -376,7 +528,7 @@ pub fn execute_with(target: &dyn Target, request: &Request) -> Receipt {
                     None => String::from("output file is missing"),
                 });
             } else {
-                match write_output(&request.out, &rendered) {
+                match write_output(&out, &rendered) {
                     Ok(()) => receipt.status = Status::Written,
                     Err(e) => receipt.problems.push(e.to_string()),
                 }
@@ -387,21 +539,23 @@ pub fn execute_with(target: &dyn Target, request: &Request) -> Receipt {
     receipt
 }
 
-type Produced = (String, Option<String>, usize, Vec<Violation>);
+type Produced = (String, Option<String>, Vec<Violation>);
 
-fn produce(target: &dyn Target, request: &Request) -> Result<Produced, RenderError> {
-    let external = match &request.template_dir {
-        Some(dir) => read_template_dir(dir)?,
-        None => BTreeMap::new(),
-    };
-    let plan = target.plan(&request.input, &request.properties)?;
-    let rendered = render(target, &plan, &request.package, &request.properties, &external)?;
-    let previous = match std::fs::read_to_string(&request.out) {
+fn produce(
+    target: &dyn Target,
+    plan: &Plan,
+    out: &Path,
+    package: &str,
+    request: &Request,
+    external: &BTreeMap<String, String>,
+) -> Result<Produced, RenderError> {
+    let rendered = render(target, plan, package, &request.properties, external)?;
+    let previous = match std::fs::read_to_string(out) {
         Ok(text) => Some(text),
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => None,
         Err(e) => {
             return Err(RenderError::Output {
-                path: request.out.clone(),
+                path: out.to_path_buf(),
                 reason: e.to_string(),
             });
         }
@@ -410,7 +564,7 @@ fn produce(target: &dyn Target, request: &Request) -> Result<Produced, RenderErr
         .as_deref()
         .map(|p| append_only(&read_locks(p), &plan.locks, target.lock_policy()))
         .unwrap_or_default();
-    Ok((rendered, previous, plan.inputs, violations))
+    Ok((rendered, previous, violations))
 }
 
 fn write_output(out: &Path, rendered: &str) -> Result<(), RenderError> {

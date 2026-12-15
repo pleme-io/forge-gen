@@ -25,6 +25,7 @@ fn request(dir: &Path) -> Request {
         template_dir: None,
         properties: BTreeMap::new(),
         check: false,
+        layout: crate::render::Layout::Single,
     }
 }
 
@@ -52,6 +53,7 @@ fn the_committed_example_has_no_drift() {
         template_dir: None,
         properties: BTreeMap::new(),
         check: true,
+        layout: crate::render::Layout::Single,
     });
     assert_eq!(receipt.status, Status::Clean, "{receipt:?}");
     assert_eq!(receipt.inputs, 2);
@@ -263,4 +265,83 @@ fn declared_types_apply_to_params_and_rows() {
     assert_eq!(status, Status::Written, "{text}");
     assert!(text.contains("\tOrderID Sensitive `json:\"order_id\"`"));
     assert!(text.contains("{Name: \"order_id\", Type: \"Sensitive\"}"));
+}
+
+fn per_family(dir: &Path) -> Request {
+    let mut req = request(dir);
+    req.out = dir.join("ops");
+    req.layout = crate::render::Layout::PerFamily;
+    req
+}
+
+#[test]
+fn per_family_layout_writes_one_package_and_reader_per_family() {
+    let dir = scratch("perfamily");
+    std::fs::write(dir.join("spec/orders.yaml"), MINIMAL).unwrap();
+    std::fs::write(
+        dir.join("spec/sales.yaml"),
+        MINIMAL.replace("family: orders", "family: sales"),
+    )
+    .unwrap();
+    let receipts = crate::render::execute_all(&per_family(&dir));
+    assert_eq!(
+        receipts.iter().map(|r| r.status).collect::<Vec<_>>(),
+        [Status::Written, Status::Written],
+        "{receipts:?}"
+    );
+    for family in ["orders", "sales"] {
+        let text = std::fs::read_to_string(dir.join("ops").join(family).join("zz_generated.go")).unwrap();
+        assert!(text.contains(&format!("\npackage {family}\n")));
+        assert!(text.contains(&format!("{{Family: \"{family}\", Name: \"get_order\"")));
+        assert!(text.contains("type Reader interface {\n\tGetOrder(ctx context.Context, p GetOrderParams) (GetOrderRow, error)\n}"));
+    }
+    let mut check = per_family(&dir);
+    check.check = true;
+    assert_eq!(execute(&check).status, Status::Clean);
+}
+
+#[test]
+fn per_family_check_reports_a_family_that_is_gone() {
+    let dir = scratch("orphan");
+    std::fs::write(dir.join("spec/orders.yaml"), MINIMAL).unwrap();
+    std::fs::write(
+        dir.join("spec/sales.yaml"),
+        MINIMAL.replace("family: orders", "family: sales"),
+    )
+    .unwrap();
+    let _ = crate::render::execute_all(&per_family(&dir));
+    std::fs::remove_file(dir.join("spec/sales.yaml")).unwrap();
+    for check in [true, false] {
+        let mut req = per_family(&dir);
+        req.check = check;
+        let receipt = execute(&req);
+        assert_eq!(receipt.status, Status::Drift, "check={check}");
+        assert!(receipt.out.ends_with("sales/zz_generated.go"));
+        assert_eq!(
+            receipt.problems,
+            vec![String::from("no family declares this generated file; remove it")]
+        );
+    }
+}
+
+#[test]
+fn per_family_refuses_a_keyword_package_and_other_targets_refuse_the_layout() {
+    let dir = scratch("keyword");
+    std::fs::write(dir.join("spec/type.yaml"), MINIMAL.replace("family: orders", "family: type")).unwrap();
+    assert!(execute(&per_family(&dir)).problems[0].contains("family \"type\" is a Go keyword"));
+    let mut events = per_family(&dir);
+    events.target = String::from("go-events");
+    assert_eq!(
+        execute(&events).problems,
+        vec![String::from("target go-events has no per-family layout")]
+    );
+}
+
+#[test]
+fn the_committed_per_family_example_has_no_drift() {
+    let ex = Path::new(env!("CARGO_MANIFEST_DIR")).join("examples/ops-per-family");
+    let requests = crate::commands::render::from_manifest(&ex.join("forge-gen.toml"), true).unwrap();
+    let receipts = crate::render::execute_all(&requests[0]);
+    assert_eq!(receipts.len(), 2, "{receipts:?}");
+    assert!(receipts.iter().all(|r| r.status == Status::Clean), "{receipts:?}");
 }

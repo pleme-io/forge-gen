@@ -1,0 +1,5 @@
+[render.go-ops]
+input = "../ops/spec/ops"
+out = "ops"
+package = "ops"
+layout = "per-family"

@@ -67,6 +67,7 @@ fn request(dir: &Path, check: bool) -> Request {
         template_dir: None,
         properties: BTreeMap::new(),
         check,
+        layout: Layout::Single,
     }
 }
 

@@ -36,6 +36,11 @@ pub fn pascal(s: &str) -> String {
 }
 
 #[must_use]
+pub fn is_keyword(s: &str) -> bool {
+    KEYWORDS.contains(&s)
+}
+
+#[must_use]
 pub fn camel(s: &str) -> String {
     let p = pascal(s);
     let lead = p.chars().take_while(char::is_ascii_uppercase).count();

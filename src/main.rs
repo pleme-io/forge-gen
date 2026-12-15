@@ -5,6 +5,7 @@ use clap::{Parser, Subcommand};
 mod commands;
 mod manifest;
 mod registry;
+mod render;
 
 /// Top-level CLI definition for `forge-gen`.
 #[derive(Parser)]
@@ -36,12 +37,19 @@ pub enum Command {
 
     /// Create a starter forge-gen.toml manifest in the current directory
     Init(commands::init::Args),
+
+    /// Render a native target (Go files from spec directories), or check it for drift
+    Render(commands::render::Args),
 }
 
 #[tokio::main]
 async fn main() -> ExitCode {
     let cli = Cli::parse();
     init_tracing(cli.json);
+
+    if let Command::Render(args) = &cli.command {
+        return ExitCode::from(commands::render::run(args));
+    }
 
     match run(cli.command).await {
         Ok(()) => ExitCode::SUCCESS,
@@ -58,6 +66,10 @@ async fn run(cmd: Command) -> anyhow::Result<()> {
         Command::List(args) => commands::list::run(&args),
         Command::Validate(args) => commands::validate::run(&args),
         Command::Init(args) => commands::init::run(&args),
+        Command::Render(args) => match commands::render::run(&args) {
+            0 => Ok(()),
+            code => anyhow::bail!("render exited {code}"),
+        },
     }
 }
 

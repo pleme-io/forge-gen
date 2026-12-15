@@ -1,0 +1,4 @@
+[render.go-ops]
+input = "spec/ops"
+out = "ops/ops_gen.go"
+package = "ops"

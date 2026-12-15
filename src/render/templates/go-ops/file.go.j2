@@ -1,0 +1,64 @@
+package {{ package }}
+
+import (
+{% for i in imports %}
+	"{{ i }}"
+{% endfor %}
+)
+
+type Verb string
+
+const VerbGet Verb = "get"
+const VerbList Verb = "list"
+
+type MaskKind string
+
+const MaskNone MaskKind = ""
+{% for m in masks %}
+const {{ m.ident }} MaskKind = {{ m.kind|goquote }}
+{% endfor %}
+
+type Param struct {
+	Name     string
+	Type     string
+	Required bool
+	Enum     []string
+}
+
+type Column struct {
+	Name string
+	Type string
+	Mask MaskKind
+}
+
+type Spec struct {
+	Family  string
+	Name    string
+	Verb    Verb
+	Params  []Param
+	Columns []Column
+}
+
+var Specs = []Spec{
+{% for o in ops %}
+	{Family: {{ o.family|goquote }}, Name: {{ o.name|goquote }}, Verb: {{ o.verb_ident }}, Params: {{ o.params_literal }}, Columns: {{ o.columns_literal }}},
+{% endfor %}
+}
+
+func SpecFor(name string) (Spec, bool) {
+	for _, s := range Specs {
+		if s.Name == name {
+			return s, true
+		}
+	}
+	return Spec{}, false
+}
+
+type Reader interface {
+{% for o in ops %}
+	{{ o.go_name }}(ctx context.Context, p {{ o.go_name }}Params) ({{ o.result }}, error)
+{% endfor %}
+}
+{% for o in ops %}
+{% include "op.j2" %}
+{% endfor %}

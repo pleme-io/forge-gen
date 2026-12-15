@@ -1,6 +1,7 @@
 pub mod events;
 pub mod go;
 pub mod migrations;
+pub mod ops;
 
 use std::collections::BTreeMap;
 use std::fmt;
@@ -89,7 +90,7 @@ pub trait Target: Sync {
     -> Result<Plan, RenderError>;
 }
 
-pub static TARGETS: &[&dyn Target] = &[&events::GoEvents, &migrations::GoMigrations];
+pub static TARGETS: &[&dyn Target] = &[&events::GoEvents, &migrations::GoMigrations, &ops::GoOps];
 
 pub fn target(name: &str) -> Result<&'static dyn Target, RenderError> {
     TARGETS

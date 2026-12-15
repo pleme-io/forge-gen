@@ -1,0 +1,19 @@
+family: payments
+ops:
+  - name: list_payments
+    verb: list
+    row:
+      - name: payment_id
+        type: string
+        required: true
+      - name: card_number
+        type: string
+        mask: full
+      - name: payer_token
+        type: string
+        mask: hash
+      - name: amount
+        type: float64
+        required: true
+      - name: settled_at
+        type: time

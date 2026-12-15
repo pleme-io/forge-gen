@@ -1,0 +1,41 @@
+family: orders
+ops:
+  - name: get_order
+    verb: get
+    description: One order by id.
+    params:
+      - name: order_id
+        type: string
+        required: true
+    row:
+      - name: order_id
+        type: string
+        required: true
+      - name: customer_email
+        type: string
+        mask: partial
+      - name: status
+        type: string
+        required: true
+        enum: [pending, paid, cancelled]
+      - name: total_cents
+        type: int64
+        required: true
+      - name: created_at
+        type: time
+        required: true
+  - name: list_orders
+    verb: list
+    params:
+      - name: status
+        type: string
+        enum: [pending, paid, cancelled]
+      - name: limit
+        type: int32
+    row:
+      - name: order_id
+        type: string
+        required: true
+      - name: total_cents
+        type: int64
+        required: true

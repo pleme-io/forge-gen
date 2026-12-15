@@ -1,0 +1,19 @@
+
+{% if o.params %}
+type {{ o.go_name }}Params struct {
+{{ o.param_columns|gofields }}
+}
+{% else %}
+type {{ o.go_name }}Params struct{}
+{% endif %}
+
+func (p {{ o.go_name }}Params) Validate() error {
+{% for f in o.params %}
+{% include "validate_field.j2" %}
+{% endfor %}
+	return nil
+}
+
+type {{ o.go_name }}Row struct {
+{{ o.row_columns|gofields }}
+}

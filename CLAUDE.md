@@ -191,6 +191,32 @@ Input: `NNNN_name.sql` (at least four digits, one width for all, versions from 1
 Output: `Migration{Version, Name, SHA256, SQL}` and `Migrations` in version order; each SQL body is a `const` (raw string, or a quoted one when it holds a backtick).
 Append-only (ordered): lock key `NNNN`, value `<name> sha256:<hex>`. An edited, renamed or removed migration is `frozen`, and so is a new one that sorts before the last published version.
 
+### `go-ops`
+
+```
+forge-gen render --target go-ops --input spec/ops --out ops/ops_gen.go --package ops \
+  [--property maskKinds=full,partial,hash] [--check]
+```
+
+Input: one `<family>.yaml` per op family (example: `examples/ops`).
+
+```yaml
+family: orders
+ops:
+  - name: list_orders
+    verb: list                    # get | list
+    params:
+      - {name: status, type: string, enum: [pending, paid]}
+    row:
+      - {name: order_id, type: string, required: true}
+      - {name: customer_email, type: string, mask: partial}
+```
+
+Output: `Verb`, `MaskKind` (one const per kind, `MaskNone` = absent), `Param`, `Column`, `Spec` + `Specs` + `SpecFor`, one `<Op>Params` struct with `Validate()` and one `<Op>Row` struct per op, and one `Reader` interface (`get` returns the row, `list` a slice).
+Mask kinds: the closed set comes from the `maskKinds` property (default `full,partial,hash`); a row field's `mask` outside it is refused, and so is a mask on a param.
+Refused: a verb other than get/list, an empty row, a param that becomes `Validate`, an op name that two families both declare (one `Reader` method), a file name that is not `<family>.yaml`, unknown keys. Field types as `go-events`.
+Templates: `file.go.j2`, `op.j2`, `validate_field.j2`.
+
 ## Design Decisions
 
 - **External tool dispatch** — does NOT embed generators; invokes `openapi-generator-cli`, `iac-forge`, `mcp-forge`, `completion-forge` as subprocesses

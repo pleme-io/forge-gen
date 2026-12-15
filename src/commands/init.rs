@@ -32,10 +32,15 @@ dir = "./generated"
 # Use "all" to generate every SDK.
 [sdks]
 targets = ["go", "python", "typescript"]
-# Per-target overrides (additional-properties for openapi-generator-cli):
+# Per-target overrides (additional-properties for openapi-generator-cli,
+# sorted by key, merged over --additional-properties; no ',' or '='):
 # [sdks.overrides.go]
 # packageName = "myapi"
 # isGoSubmodule = "true"
+# Per-target custom templates (openapi-generator-cli -t), relative to this file;
+# a top-level `templateDir = "templates"` (before any table) is the default:
+# [sdks.templateDirs]
+# go = "templates/go"
 
 # ── Server stubs ──────────────────────────────────────────────────────────────
 # Targets: go-server, python-fastapi, rust-axum, spring, kotlin-spring

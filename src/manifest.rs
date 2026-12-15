@@ -1,5 +1,5 @@
 use std::collections::BTreeMap;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 use anyhow::{Context, Result};
 use serde::Deserialize;
@@ -10,6 +10,8 @@ use crate::commands::generate::Args as CliArgs;
 #[derive(Debug, Default, Deserialize)]
 #[non_exhaustive]
 pub struct Manifest {
+    #[serde(default, rename = "templateDir")]
+    pub template_dir: Option<String>,
     pub spec: Option<SpecConfig>,
     pub output: Option<OutputConfig>,
     pub sdks: Option<TargetList>,
@@ -82,8 +84,138 @@ pub struct OutputConfig {
 #[derive(Debug, Deserialize)]
 pub struct TargetList {
     pub targets: Vec<String>,
-    #[serde(default, rename = "overrides")]
-    pub _overrides: Option<BTreeMap<String, BTreeMap<String, String>>>,
+    #[serde(default)]
+    pub overrides: Option<BTreeMap<String, BTreeMap<String, String>>>,
+    #[serde(default, rename = "templateDirs")]
+    pub template_dirs: Option<BTreeMap<String, String>>,
+}
+
+#[derive(Debug, PartialEq, Eq, thiserror::Error)]
+pub enum ManifestError {
+    #[error("{field}: template directory {} does not exist", path.display())]
+    TemplateDirMissing { field: String, path: PathBuf },
+    #[error("{section}.overrides.{target}: {key:?} must not contain ',' or '=' in its key or value")]
+    AdditionalPropertyDelimiter {
+        section: String,
+        target: String,
+        key: String,
+    },
+    #[error(
+        "{section}.{field}: only the openapi-generator sections (sdks, servers, schemas, docs) accept it"
+    )]
+    UnsupportedField { section: String, field: String },
+}
+
+#[derive(Debug, Default, Clone, PartialEq, Eq)]
+pub struct TargetOptions {
+    pub template_dir: Option<String>,
+    pub additional_properties: BTreeMap<String, String>,
+}
+
+#[derive(Debug, Default, Clone, PartialEq, Eq)]
+pub struct OpenApiOptions {
+    pub template_dir: Option<String>,
+    pub targets: BTreeMap<(String, String), TargetOptions>,
+}
+
+impl OpenApiOptions {
+    #[must_use]
+    pub fn for_target(&self, category: &str, name: &str) -> TargetOptions {
+        let declared = self
+            .targets
+            .get(&(category.to_string(), name.to_string()))
+            .cloned()
+            .unwrap_or_default();
+        TargetOptions {
+            template_dir: declared.template_dir.or_else(|| self.template_dir.clone()),
+            additional_properties: declared.additional_properties,
+        }
+    }
+}
+
+const OPENAPI_SECTIONS: [&str; 4] = ["sdks", "servers", "schemas", "docs"];
+
+const OPENAPI_ONLY_FIELDS: [&str; 2] = ["overrides", "templateDirs"];
+
+fn openapi_sections(manifest: &Manifest) -> [(&'static str, &'static str, Option<&TargetList>); 4] {
+    [
+        ("sdks", "sdk", manifest.sdks.as_ref()),
+        ("servers", "server", manifest.servers.as_ref()),
+        ("schemas", "schema", manifest.schemas.as_ref()),
+        ("docs", "doc", manifest.docs.as_ref()),
+    ]
+}
+
+pub fn resolve_openapi_options(
+    manifest: &Manifest,
+    manifest_dir: &Path,
+) -> Result<OpenApiOptions, ManifestError> {
+    let mut options = OpenApiOptions {
+        template_dir: manifest
+            .template_dir
+            .as_deref()
+            .map(|dir| existing_dir("templateDir", manifest_dir, dir))
+            .transpose()?,
+        targets: BTreeMap::new(),
+    };
+    for (section, category, list) in openapi_sections(manifest) {
+        let Some(list) = list else { continue };
+        for (target, dir) in list.template_dirs.iter().flatten() {
+            let field = format!("{section}.templateDirs.{target}");
+            options
+                .targets
+                .entry((category.to_string(), target.clone()))
+                .or_default()
+                .template_dir = Some(existing_dir(&field, manifest_dir, dir)?);
+        }
+        for (target, properties) in list.overrides.iter().flatten() {
+            if let Some((key, _)) = properties
+                .iter()
+                .find(|(k, v)| [k, v].iter().any(|s| s.contains([',', '='])))
+            {
+                return Err(ManifestError::AdditionalPropertyDelimiter {
+                    section: section.to_string(),
+                    target: target.clone(),
+                    key: key.clone(),
+                });
+            }
+            options
+                .targets
+                .entry((category.to_string(), target.clone()))
+                .or_default()
+                .additional_properties
+                .clone_from(properties);
+        }
+    }
+    Ok(options)
+}
+
+fn existing_dir(field: &str, manifest_dir: &Path, dir: &str) -> Result<String, ManifestError> {
+    let path = manifest_dir.join(dir);
+    if path.is_dir() {
+        Ok(path.display().to_string())
+    } else {
+        Err(ManifestError::TemplateDirMissing {
+            field: field.to_string(),
+            path,
+        })
+    }
+}
+
+pub fn refuse_openapi_only_fields(table: &toml::Table) -> Result<(), ManifestError> {
+    for (section, value) in table {
+        if OPENAPI_SECTIONS.contains(&section.as_str()) {
+            continue;
+        }
+        let Some(fields) = value.as_table() else { continue };
+        if let Some(field) = OPENAPI_ONLY_FIELDS.iter().find(|f| fields.contains_key(**f)) {
+            return Err(ManifestError::UnsupportedField {
+                section: section.clone(),
+                field: (*field).to_string(),
+            });
+        }
+    }
+    Ok(())
 }
 
 /// Infrastructure-as-Code generation section in `forge-gen.toml`.
@@ -137,6 +269,7 @@ pub struct GenerateConfig {
     pub twin_group_by: Option<String>,
     pub teom_home: Option<String>,
     pub twin_versions: Option<String>,
+    pub openapi: OpenApiOptions,
 }
 
 impl Default for GenerateConfig {
@@ -174,6 +307,7 @@ impl Default for GenerateConfig {
             twin_group_by: None,
             teom_home: None,
             twin_versions: None,
+            openapi: OpenApiOptions::default(),
         }
     }
 }
@@ -187,7 +321,12 @@ pub fn load(path: impl AsRef<Path>) -> Result<Manifest> {
     let path = path.as_ref();
     let content =
         std::fs::read_to_string(path).with_context(|| format!("reading {}", path.display()))?;
-    toml::from_str(&content).with_context(|| format!("parsing {}", path.display()))
+    let table: toml::Table =
+        toml::from_str(&content).with_context(|| format!("parsing {}", path.display()))?;
+    refuse_openapi_only_fields(&table).with_context(|| format!("checking {}", path.display()))?;
+    table
+        .try_into()
+        .with_context(|| format!("parsing {}", path.display()))
 }
 
 /// Pick the CLI value if set, otherwise extract from the manifest via `f`.
@@ -310,6 +449,7 @@ pub fn merge_with_cli(manifest: Option<&Manifest>, cli: &CliArgs) -> GenerateCon
         twin_group_by: cli.group_by.clone(),
         teom_home: cli.teom_home.clone(),
         twin_versions: cli.twin_versions.clone(),
+        openapi: OpenApiOptions::default(),
     }
 }
 
@@ -465,7 +605,7 @@ aliases = ["mc"]
 
         let sdks = m.sdks.as_ref().unwrap();
         assert_eq!(sdks.targets, vec!["go", "python"]);
-        let overrides = sdks._overrides.as_ref().unwrap();
+        let overrides = sdks.overrides.as_ref().unwrap();
         assert_eq!(overrides["go"]["packageName"], "myapi");
 
         assert_eq!(m.servers.as_ref().unwrap().targets, vec!["rust-axum"]);
@@ -530,7 +670,7 @@ targets = ["go"]
         let m: Manifest = toml::from_str(toml).expect("valid TOML");
         let sdks = m.sdks.as_ref().unwrap();
         assert_eq!(sdks.targets, vec!["go"]);
-        assert!(sdks._overrides.is_none());
+        assert!(sdks.overrides.is_none());
     }
 
     #[test]
@@ -543,7 +683,7 @@ targets = ["go"]
 "#;
         let m: Manifest = toml::from_str(toml).expect("valid TOML");
         let sdks = m.sdks.as_ref().unwrap();
-        let overrides = sdks._overrides.as_ref().unwrap();
+        let overrides = sdks.overrides.as_ref().unwrap();
         assert!(overrides.is_empty());
     }
 
@@ -902,7 +1042,8 @@ grouping = "tag"
     fn parse_csv_or_target_list_csv_overrides_manifest() {
         let tl = TargetList {
             targets: vec![String::from("java")],
-            _overrides: None,
+            overrides: None,
+            template_dirs: None,
         };
         let result = parse_csv_or(Some("go"), Some(&tl));
         assert_eq!(result, vec!["go"]);
@@ -912,7 +1053,8 @@ grouping = "tag"
     fn parse_csv_or_target_list_uses_manifest_fallback() {
         let tl = TargetList {
             targets: vec![String::from("java"), String::from("kotlin")],
-            _overrides: None,
+            overrides: None,
+            template_dirs: None,
         };
         let result = parse_csv_or(None, Some(&tl));
         assert_eq!(result, vec!["java", "kotlin"]);
@@ -1622,8 +1764,212 @@ packageName = "pyapi"
 packageName = "goapi"
 "#;
         let m: Manifest = toml::from_str(toml_str).unwrap();
-        let overrides = m.sdks.as_ref().unwrap()._overrides.as_ref().unwrap();
+        let overrides = m.sdks.as_ref().unwrap().overrides.as_ref().unwrap();
         let keys: Vec<&String> = overrides.keys().collect();
         assert_eq!(keys, vec!["go", "python"], "BTreeMap should sort keys");
+    }
+
+    fn scratch_dir(name: &str) -> PathBuf {
+        let dir = std::env::temp_dir().join(format!("forge_gen_test_{name}"));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        dir
+    }
+
+    const TEMPLATE_MANIFEST: &str = r#"
+templateDir = "templates/default"
+
+[sdks]
+targets = ["go", "python"]
+
+[sdks.templateDirs]
+go = "templates/go"
+
+[sdks.overrides.go]
+packageName = "myapi"
+withGoMod = "true"
+
+[docs]
+targets = ["markdown"]
+
+[docs.templateDirs]
+markdown = "templates/markdown"
+"#;
+
+    #[test]
+    fn parse_template_dir_and_template_dirs() {
+        let m: Manifest = toml::from_str(TEMPLATE_MANIFEST).unwrap();
+        assert_eq!(m.template_dir.as_deref(), Some("templates/default"));
+        let sdks = m.sdks.as_ref().unwrap();
+        assert_eq!(
+            sdks.template_dirs.as_ref().unwrap()["go"],
+            "templates/go"
+        );
+        assert_eq!(sdks.overrides.as_ref().unwrap()["go"]["withGoMod"], "true");
+    }
+
+    #[test]
+    fn resolve_template_dirs_relative_to_manifest_dir() {
+        let dir = scratch_dir("resolve_template_dirs");
+        for sub in ["templates/default", "templates/go", "templates/markdown"] {
+            std::fs::create_dir_all(dir.join(sub)).unwrap();
+        }
+        let m: Manifest = toml::from_str(TEMPLATE_MANIFEST).unwrap();
+        let options = resolve_openapi_options(&m, &dir).unwrap();
+        let display = |p: &str| dir.join(p).display().to_string();
+
+        assert_eq!(options.template_dir, Some(display("templates/default")));
+        let go = options.for_target("sdk", "go");
+        assert_eq!(go.template_dir, Some(display("templates/go")));
+        assert_eq!(
+            go.additional_properties,
+            BTreeMap::from([
+                (String::from("packageName"), String::from("myapi")),
+                (String::from("withGoMod"), String::from("true")),
+            ])
+        );
+        assert_eq!(
+            options.for_target("sdk", "python").template_dir,
+            Some(display("templates/default"))
+        );
+        assert_eq!(
+            options.for_target("doc", "markdown").template_dir,
+            Some(display("templates/markdown"))
+        );
+        assert!(options
+            .for_target("sdk", "python")
+            .additional_properties
+            .is_empty());
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn resolve_absolute_template_dir_is_kept() {
+        let dir = scratch_dir("resolve_absolute_template_dir");
+        let m: Manifest =
+            toml::from_str(&format!("templateDir = {:?}\n", dir.display().to_string())).unwrap();
+        let options = resolve_openapi_options(&m, Path::new("/elsewhere")).unwrap();
+        assert_eq!(options.template_dir, Some(dir.display().to_string()));
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn resolve_missing_target_template_dir_names_the_field() {
+        let dir = scratch_dir("missing_target_template_dir");
+        std::fs::create_dir_all(dir.join("templates/default")).unwrap();
+        std::fs::create_dir_all(dir.join("templates/markdown")).unwrap();
+        let m: Manifest = toml::from_str(TEMPLATE_MANIFEST).unwrap();
+        assert_eq!(
+            resolve_openapi_options(&m, &dir),
+            Err(ManifestError::TemplateDirMissing {
+                field: String::from("sdks.templateDirs.go"),
+                path: dir.join("templates/go"),
+            })
+        );
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn resolve_missing_default_template_dir_names_the_field() {
+        let dir = scratch_dir("missing_default_template_dir");
+        let m: Manifest = toml::from_str("templateDir = \"nope\"\n").unwrap();
+        let err = resolve_openapi_options(&m, &dir).unwrap_err();
+        assert_eq!(
+            err,
+            ManifestError::TemplateDirMissing {
+                field: String::from("templateDir"),
+                path: dir.join("nope"),
+            }
+        );
+        assert!(err.to_string().starts_with("templateDir: "));
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn resolve_template_dir_that_is_a_file_is_refused() {
+        let dir = scratch_dir("template_dir_is_file");
+        std::fs::write(dir.join("file"), "").unwrap();
+        let m: Manifest = toml::from_str("templateDir = \"file\"\n").unwrap();
+        assert!(matches!(
+            resolve_openapi_options(&m, &dir),
+            Err(ManifestError::TemplateDirMissing { .. })
+        ));
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    fn delimiter_error(overrides: &str) -> Result<OpenApiOptions, ManifestError> {
+        let m: Manifest =
+            toml::from_str(&format!("[servers]\ntargets = [\"rust-axum\"]\n\n[servers.overrides.rust-axum]\n{overrides}\n"))
+                .unwrap();
+        resolve_openapi_options(&m, Path::new("."))
+    }
+
+    #[test]
+    fn resolve_overrides_rejects_comma_or_equals() {
+        for (line, key) in [
+            ("\"a,b\" = \"1\"", "a,b"),
+            ("\"a=b\" = \"1\"", "a=b"),
+            ("name = \"x,y\"", "name"),
+            ("name = \"x=y\"", "name"),
+        ] {
+            assert_eq!(
+                delimiter_error(line),
+                Err(ManifestError::AdditionalPropertyDelimiter {
+                    section: String::from("servers"),
+                    target: String::from("rust-axum"),
+                    key: String::from(key),
+                }),
+                "{line}"
+            );
+        }
+    }
+
+    #[test]
+    fn resolve_without_template_fields_is_empty() {
+        let m: Manifest = toml::from_str("[sdks]\ntargets = [\"go\"]\n").unwrap();
+        assert_eq!(
+            resolve_openapi_options(&m, Path::new(".")),
+            Ok(OpenApiOptions::default())
+        );
+    }
+
+    #[test]
+    fn refuse_openapi_only_fields_on_other_sections() {
+        for (section, field) in [
+            ("iac", "templateDirs"),
+            ("helm", "overrides"),
+            ("mcp", "templateDirs"),
+            ("grpc", "overrides"),
+            ("completions", "templateDirs"),
+        ] {
+            let table: toml::Table =
+                toml::from_str(&format!("[{section}.{field}]\nx = \"y\"\n")).unwrap();
+            assert_eq!(
+                refuse_openapi_only_fields(&table),
+                Err(ManifestError::UnsupportedField {
+                    section: String::from(section),
+                    field: String::from(field),
+                }),
+                "{section}.{field}"
+            );
+        }
+        let ok: toml::Table = toml::from_str(TEMPLATE_MANIFEST).unwrap();
+        assert_eq!(refuse_openapi_only_fields(&ok), Ok(()));
+    }
+
+    #[test]
+    fn load_refuses_template_dirs_on_iac() {
+        let dir = scratch_dir("load_refuses_iac_template_dirs");
+        let path = dir.join("forge-gen.toml");
+        std::fs::write(&path, "[iac]\nbackends = [\"terraform\"]\n\n[iac.templateDirs]\nterraform = \"t\"\n").unwrap();
+        let err = load(&path).unwrap_err();
+        assert_eq!(
+            err.downcast_ref::<ManifestError>(),
+            Some(&ManifestError::UnsupportedField {
+                section: String::from("iac"),
+                field: String::from("templateDirs"),
+            })
+        );
+        let _ = std::fs::remove_dir_all(&dir);
     }
 }

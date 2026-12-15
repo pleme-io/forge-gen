@@ -72,6 +72,8 @@ Invokes external tools (openapi-generator-cli, iac-forge, mcp-forge, completion-
 ### Manifest (`forge-gen.toml`)
 
 ```toml
+templateDir = "templates"   # optional: default `-t` for every openapi-generator target
+
 [spec]
 path = "openapi.yaml"
 
@@ -80,6 +82,12 @@ dir = "./generated"
 
 [sdks]
 targets = ["go", "rust", "typescript"]
+
+[sdks.templateDirs]         # optional: per-target `-t`, wins over templateDir
+go = "templates/go"
+
+[sdks.overrides.go]         # optional: per-target --additional-properties
+packageName = "myapi"
 
 [mcp]
 targets = ["mcp-rust"]
@@ -95,6 +103,19 @@ icon = "☁"
 grouping = "auto"          # auto, tag, path, or operation-id
 aliases = ["mt"]
 ```
+
+### Templates and additional properties (openapi-generator targets)
+
+| Field | Shape | Passed as |
+|-------|-------|-----------|
+| `templateDir` (top level) | string path | `-t <dir>` for every target in `sdks`, `servers`, `schemas`, `docs` |
+| `<section>.templateDirs.<target>` | string path | `-t <dir>` for that target; wins over `templateDir` |
+| `<section>.overrides.<target>` | string to string table | `--additional-properties k=v,...`, sorted by key, merged over `--additional-properties` from the CLI (manifest wins) |
+
+- Relative paths resolve against the manifest's directory. A missing directory is `ManifestError::TemplateDirMissing`, naming the field.
+- A key or value with `,` or `=` is `ManifestError::AdditionalPropertyDelimiter`, naming the section, target and key.
+- `templateDirs` / `overrides` on `iac`, `helm`, `mcp`, `grpc` or `completions` is `ManifestError::UnsupportedField`: those backends take no openapi-generator templates.
+- Without `overrides` for a target, the CLI `--additional-properties` string passes through verbatim.
 
 ## Design Decisions
 

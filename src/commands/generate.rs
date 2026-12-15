@@ -1,3 +1,4 @@
+use std::collections::BTreeMap;
 use std::path::Path;
 use std::time::Instant;
 
@@ -258,6 +259,13 @@ pub async fn run(args: Args) -> Result<()> {
     };
 
     let mut config = manifest::merge_with_cli(loaded.as_ref(), &args);
+    if let Some(m) = loaded.as_ref() {
+        let dir = Path::new(&manifest_path)
+            .parent()
+            .unwrap_or_else(|| Path::new(""));
+        config.openapi = manifest::resolve_openapi_options(m, dir)
+            .with_context(|| format!("resolving {manifest_path}"))?;
+    }
 
     if config.spec.is_empty() {
         bail!("no OpenAPI spec provided — use --spec or set spec.path in forge-gen.toml");
@@ -595,9 +603,36 @@ struct OpenApiTask {
     category: &'static str,
     spec: String,
     output_dir: String,
+    template_dir: Option<String>,
     additional_properties: Option<String>,
     git_user_id: Option<String>,
     git_repo_id: Option<String>,
+}
+
+fn merge_additional_properties(
+    base: Option<&String>,
+    overlay: &BTreeMap<String, String>,
+) -> Option<String> {
+    if overlay.is_empty() {
+        return base.cloned();
+    }
+    let mut merged: BTreeMap<&str, Option<&str>> = base
+        .into_iter()
+        .flat_map(|b| b.split(','))
+        .filter(|kv| !kv.is_empty())
+        .map(|kv| match kv.split_once('=') {
+            Some((k, v)) => (k, Some(v)),
+            None => (kv, None),
+        })
+        .collect();
+    merged.extend(overlay.iter().map(|(k, v)| (k.as_str(), Some(v.as_str()))));
+    Some(
+        merged
+            .into_iter()
+            .map(|(k, v)| v.map_or_else(|| k.to_string(), |v| format!("{k}={v}")))
+            .collect::<Vec<_>>()
+            .join(","),
+    )
 }
 
 impl TaskRunner for OpenApiTask {
@@ -624,6 +659,7 @@ impl TaskRunner for OpenApiTask {
             String::from("-o"),
             self.output_dir.clone(),
         ];
+        push_optional(&mut args, "-t", self.template_dir.as_ref());
         push_optional(&mut args, "--git-user-id", self.git_user_id.as_ref());
         push_optional(&mut args, "--git-repo-id", self.git_repo_id.as_ref());
         push_optional(
@@ -639,6 +675,7 @@ fn build_openapi_task(name: &str, category: &'static str, config: &GenerateConfi
     let info = registry::find(name);
     let generator = info.map_or_else(|| name.to_string(), |i| i.generator.to_string());
     let out = format!("{}/{category}/{name}", config.output_dir);
+    let options = config.openapi.for_target(category, name);
 
     OpenApiTask {
         name: name.to_string(),
@@ -646,7 +683,11 @@ fn build_openapi_task(name: &str, category: &'static str, config: &GenerateConfi
         category,
         spec: config.spec.clone(),
         output_dir: out,
-        additional_properties: config.openapi_additional_properties.clone(),
+        template_dir: options.template_dir,
+        additional_properties: merge_additional_properties(
+            config.openapi_additional_properties.as_ref(),
+            &options.additional_properties,
+        ),
         git_user_id: config.openapi_git_user_id.clone(),
         git_repo_id: config.openapi_git_repo_id.clone(),
     }
@@ -994,6 +1035,7 @@ mod tests {
             category: "sdk",
             spec: "api.yaml".to_string(),
             output_dir: "./out/sdk/go".to_string(),
+            template_dir: None,
             additional_properties: None,
             git_user_id: None,
             git_repo_id: None,
@@ -1012,6 +1054,7 @@ mod tests {
             category: "sdk",
             spec: "spec.yaml".to_string(),
             output_dir: "./out/sdk/python".to_string(),
+            template_dir: None,
             additional_properties: None,
             git_user_id: None,
             git_repo_id: None,
@@ -1039,6 +1082,7 @@ mod tests {
             category: "sdk",
             spec: "spec.json".to_string(),
             output_dir: "./out/sdk/go".to_string(),
+            template_dir: None,
             additional_properties: Some(
                 "packageName=akeyless,packageVersion=0.1.0,withGoMod=true".to_string(),
             ),
@@ -1967,5 +2011,102 @@ mod tests {
     fn teom_ir_task_without_versions_or_catalog_is_refused() {
         let config = GenerateConfig { teom_home: Some(String::from("/t")), ..make_config() };
         assert!(build_teom_ir_task("teom-ir", "api.yaml", &config).is_err());
+    }
+
+    fn openapi_config(options: manifest::OpenApiOptions, cli_props: Option<&str>) -> GenerateConfig {
+        GenerateConfig {
+            spec: String::from("api.json"),
+            output_dir: String::from("./out"),
+            openapi_additional_properties: cli_props.map(String::from),
+            openapi: options,
+            ..GenerateConfig::default()
+        }
+    }
+
+    fn go_target(options: manifest::TargetOptions) -> manifest::OpenApiOptions {
+        manifest::OpenApiOptions {
+            template_dir: Some(String::from("/tpl/default")),
+            targets: BTreeMap::from([((String::from("sdk"), String::from("go")), options)]),
+        }
+    }
+
+    #[test]
+    fn openapi_task_build_args_with_template_dir() {
+        let task = OpenApiTask {
+            name: "go".to_string(),
+            generator: "go".to_string(),
+            category: "sdk",
+            spec: "spec.json".to_string(),
+            output_dir: "./out/sdk/go".to_string(),
+            template_dir: Some("/tpl/go".to_string()),
+            additional_properties: None,
+            git_user_id: None,
+            git_repo_id: None,
+        };
+        assert_eq!(
+            task.build_args(),
+            vec!["generate", "-i", "spec.json", "-g", "go", "-o", "./out/sdk/go", "-t", "/tpl/go"]
+        );
+    }
+
+    #[test]
+    fn build_openapi_task_target_template_dir_wins_over_default() {
+        let options = go_target(manifest::TargetOptions {
+            template_dir: Some(String::from("/tpl/go")),
+            ..manifest::TargetOptions::default()
+        });
+        let config = openapi_config(options, None);
+        assert_eq!(
+            build_openapi_task("go", "sdk", &config).template_dir.as_deref(),
+            Some("/tpl/go")
+        );
+        assert_eq!(
+            build_openapi_task("python", "sdk", &config).template_dir.as_deref(),
+            Some("/tpl/default")
+        );
+    }
+
+    #[test]
+    fn build_openapi_task_merges_overrides_over_cli_properties_sorted() {
+        let options = go_target(manifest::TargetOptions {
+            additional_properties: BTreeMap::from([
+                (String::from("packageName"), String::from("manifest")),
+                (String::from("alpha"), String::from("2")),
+            ]),
+            ..manifest::TargetOptions::default()
+        });
+        let config = openapi_config(options, Some("zeta=1,packageName=cli"));
+        assert_eq!(
+            build_openapi_task("go", "sdk", &config)
+                .additional_properties
+                .as_deref(),
+            Some("alpha=2,packageName=manifest,zeta=1")
+        );
+    }
+
+    #[test]
+    fn build_openapi_task_overrides_without_cli_properties() {
+        let options = go_target(manifest::TargetOptions {
+            additional_properties: BTreeMap::from([
+                (String::from("b"), String::from("2")),
+                (String::from("a"), String::from("1")),
+            ]),
+            ..manifest::TargetOptions::default()
+        });
+        let config = openapi_config(options, None);
+        assert_eq!(
+            build_openapi_task("go", "sdk", &config)
+                .additional_properties
+                .as_deref(),
+            Some("a=1,b=2")
+        );
+    }
+
+    #[test]
+    fn build_openapi_task_without_overrides_keeps_cli_properties_verbatim() {
+        let config = openapi_config(manifest::OpenApiOptions::default(), Some("zeta=1,alpha=2"));
+        let task = build_openapi_task("go", "sdk", &config);
+        assert_eq!(task.additional_properties.as_deref(), Some("zeta=1,alpha=2"));
+        assert!(task.template_dir.is_none());
     }
 }

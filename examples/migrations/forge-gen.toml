@@ -1,0 +1,4 @@
+[render.go-migrations]
+input = "migrations"
+out = "schema/migrations_gen.go"
+package = "schema"

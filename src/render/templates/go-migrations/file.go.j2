@@ -1,0 +1,18 @@
+package {{ package }}
+
+type Migration struct {
+	Version int
+	Name    string
+	SHA256  string
+	SQL     string
+}
+
+var Migrations = []Migration{
+{% for m in migrations %}
+	{Version: {{ m.version }}, Name: {{ m.name|goquote }}, SHA256: {{ m.sha256|goquote }}, SQL: {{ m.ident }}},
+{% endfor %}
+}
+{% for m in migrations %}
+
+const {{ m.ident }} = {{ m.sql|goliteral }}
+{% endfor %}

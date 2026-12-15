@@ -181,6 +181,16 @@ Fingerprint: `sha256:` over canonical JSON of subject, version and each field's 
 Refused: enum on a non-string, an unknown type, a field that becomes `Schema`/`Validate`, a duplicate field, `mask`, unknown keys, a file name that is not `<subject>.v<N>.yaml`, two subjects that become one Go type.
 Templates: `file.go.j2`, `event.j2`, `validate_field.j2`.
 
+### `go-migrations`
+
+```
+forge-gen render --target go-migrations --input migrations --out schema/migrations_gen.go --package schema [--check]
+```
+
+Input: `NNNN_name.sql` (at least four digits, one width for all, versions from 1, name `[a-z][a-z0-9_]*`; example: `examples/migrations`).
+Output: `Migration{Version, Name, SHA256, SQL}` and `Migrations` in version order; each SQL body is a `const` (raw string, or a quoted one when it holds a backtick).
+Append-only (ordered): lock key `NNNN`, value `<name> sha256:<hex>`. An edited, renamed or removed migration is `frozen`, and so is a new one that sorts before the last published version.
+
 ## Design Decisions
 
 - **External tool dispatch** — does NOT embed generators; invokes `openapi-generator-cli`, `iac-forge`, `mcp-forge`, `completion-forge` as subprocesses

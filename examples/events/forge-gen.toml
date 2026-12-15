@@ -1,0 +1,4 @@
+[render.go-events]
+input = "spec/events"
+out = "events/events_gen.go"
+package = "events"

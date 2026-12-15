@@ -146,6 +146,41 @@ dataschemaPrefix = "urn:example"
 | Receipt | one JSON line per target: `target, out, mode, status, inputs, sha256, problems` |
 | Exit | 0 `clean`/`written`, 1 `drift`/`frozen`, 2 `error` (the max over a manifest) |
 
+### `go-events`
+
+```
+forge-gen render --target go-events --input spec/events --out events/events_gen.go --package events \
+  [--property dataschemaPrefix=urn:example] [--check]
+```
+
+Input: one `<subject>.v<N>.yaml` per published version (example: `examples/events`).
+
+```yaml
+subject: orders.created          # dot-separated [a-z][a-z0-9_-]* segments
+version: 1
+stream: ORDERS                   # [A-Za-z0-9_-]+
+dataschema: urn:x:orders:1       # optional; default <dataschemaPrefix>:<subject>:v<N>, prefix default urn:schema
+fields:
+  - {name: order_id, type: string, required: true}
+  - {name: status, type: string, enum: [pending, paid]}
+  - {name: created_at, type: time}
+```
+
+| Field type | Accepted spellings (JSON Schema / AsyncAPI payload spellings map 1:1) | Go |
+|---|---|---|
+| string | `string` | `string` |
+| time | `time`, `string` + `format: date-time` | `time.Time` |
+| bytes | `bytes`, `string` + `format: byte` | `[]byte` |
+| bool | `bool`, `boolean` | `bool`, `*bool` when optional |
+| int32 | `int32`, `integer` + `format: int32` | `int32`, `*int32` when optional |
+| int64 | `int64`, `integer`, `integer` + `format: int64` | `int64`, `*int64` when optional |
+| float64 | `float64`, `number`, `number` + `format: double` | `float64`, `*float64` when optional |
+
+Output: `Schema` + `Schemas` (subject, version, dataschema URN, stream, fingerprint) + `SchemaFor`, one `<Subject>V<N>` struct per version with `Schema()` and `Validate()` (required string/time/bytes non-zero, enum membership; an optional enum admits `""`).
+Fingerprint: `sha256:` over canonical JSON of subject, version and each field's name, type, required and enum; description, stream and dataschema stay outside it. Lock key `<subject>.v<N>`: a published fingerprint is frozen and a published version cannot be removed.
+Refused: enum on a non-string, an unknown type, a field that becomes `Schema`/`Validate`, a duplicate field, `mask`, unknown keys, a file name that is not `<subject>.v<N>.yaml`, two subjects that become one Go type.
+Templates: `file.go.j2`, `event.j2`, `validate_field.j2`.
+
 ## Design Decisions
 
 - **External tool dispatch** — does NOT embed generators; invokes `openapi-generator-cli`, `iac-forge`, `mcp-forge`, `completion-forge` as subprocesses

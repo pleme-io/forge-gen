@@ -1,0 +1,15 @@
+
+type {{ e.go_name }} struct {
+{{ e.columns|gofields }}
+}
+
+func ({{ e.go_name }}) Schema() Schema {
+	return Schemas[{{ e.index }}]
+}
+
+func (p {{ e.go_name }}) Validate() error {
+{% for f in e.fields %}
+{% include "validate_field.j2" %}
+{% endfor %}
+	return nil
+}

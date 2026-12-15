@@ -1,0 +1,30 @@
+subject: orders.created
+version: 2
+stream: ORDERS
+description: An order was placed, with its channel and an optional coupon.
+fields:
+  - name: order_id
+    type: string
+    required: true
+  - name: customer_id
+    type: string
+    required: true
+  - name: status
+    type: string
+    required: true
+    enum: [pending, paid, cancelled]
+  - name: total_cents
+    type: integer
+    format: int64
+    required: true
+  - name: created_at
+    type: string
+    format: date-time
+    required: true
+  - name: channel
+    type: string
+    enum: [web, mobile, store]
+  - name: coupon_percent
+    type: int32
+  - name: gift
+    type: boolean

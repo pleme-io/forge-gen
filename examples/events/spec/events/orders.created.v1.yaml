@@ -1,0 +1,23 @@
+subject: orders.created
+version: 1
+stream: ORDERS
+description: An order was placed.
+fields:
+  - name: order_id
+    type: string
+    required: true
+  - name: customer_id
+    type: string
+    required: true
+  - name: status
+    type: string
+    required: true
+    enum: [pending, paid, cancelled]
+  - name: total_cents
+    type: int64
+    required: true
+  - name: created_at
+    type: time
+    required: true
+  - name: note
+    type: string

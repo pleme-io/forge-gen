@@ -1,0 +1,18 @@
+subject: payments.settled
+version: 1
+stream: PAYMENTS
+dataschema: urn:example:payments:settled:1
+fields:
+  - name: payment_id
+    type: string
+    required: true
+  - name: order_id
+    type: string
+    required: true
+  - name: amount
+    type: float64
+    required: true
+  - name: receipt
+    type: bytes
+  - name: settled_at
+    type: time

@@ -1,0 +1,12 @@
+{% if f.zero_check %}
+	if {{ f.zero_check }} {
+		return fmt.Errorf("{{ e.key }}: {{ f.name }} is required")
+	}
+{% endif %}
+{% if f.enum %}
+	switch p.{{ f.go_name }} {
+	case {{ f.enum_cases }}:
+	default:
+		return fmt.Errorf("{{ e.key }}: {{ f.name }} %q is not one of {{ f.enum|join(", ") }}", p.{{ f.go_name }})
+	}
+{% endif %}

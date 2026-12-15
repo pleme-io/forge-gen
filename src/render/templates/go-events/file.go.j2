@@ -1,0 +1,35 @@
+package {{ package }}
+{% if imports %}
+
+import (
+{% for i in imports %}
+	"{{ i }}"
+{% endfor %}
+)
+{% endif %}
+
+type Schema struct {
+	Subject     string
+	Version     int
+	DataSchema  string
+	Stream      string
+	Fingerprint string
+}
+
+var Schemas = []Schema{
+{% for e in events %}
+	{Subject: {{ e.subject|goquote }}, Version: {{ e.version }}, DataSchema: {{ e.dataschema|goquote }}, Stream: {{ e.stream|goquote }}, Fingerprint: {{ e.fingerprint|goquote }}},
+{% endfor %}
+}
+
+func SchemaFor(subject string, version int) (Schema, bool) {
+	for _, s := range Schemas {
+		if s.Subject == subject && s.Version == version {
+			return s, true
+		}
+	}
+	return Schema{}, false
+}
+{% for e in events %}
+{% include "event.j2" %}
+{% endfor %}

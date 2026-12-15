@@ -31,23 +31,38 @@ type Column struct {
 	Mask MaskKind
 }
 
+type Caps struct {
+	Rows    int
+	Timeout time.Duration
+}
+
 type Spec struct {
-	Family  string
-	Name    string
-	Verb    Verb
-	Params  []Param
-	Columns []Column
+	Family      string
+	Backend     string
+	ID          string
+	Name        string
+	Method      string
+	Verb        Verb
+	Description string
+	Resource    string
+	Caps        Caps
+	Masks       []string
+	Credential  string
+	Deny        []string
+	Ran         string
+	Params      []Param
+	Columns     []Column
 }
 
 var Specs = []Spec{
 {% for o in ops %}
-	{Family: {{ o.family|goquote }}, Name: {{ o.name|goquote }}, Verb: {{ o.verb_ident }}, Params: {{ o.params_literal }}, Columns: {{ o.columns_literal }}},
+	{{ o.spec_literal }},
 {% endfor %}
 }
 
 func SpecFor(name string) (Spec, bool) {
 	for _, s := range Specs {
-		if s.Name == name {
+		if s.Name == name || (s.ID != "" && s.ID == name) {
 			return s, true
 		}
 	}

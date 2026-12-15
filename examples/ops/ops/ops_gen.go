@@ -33,23 +33,39 @@ type Column struct {
 	Mask MaskKind
 }
 
+type Caps struct {
+	Rows    int
+	Timeout time.Duration
+}
+
 type Spec struct {
-	Family  string
-	Name    string
-	Verb    Verb
-	Params  []Param
-	Columns []Column
+	Family      string
+	Backend     string
+	ID          string
+	Name        string
+	Method      string
+	Verb        Verb
+	Description string
+	Resource    string
+	Caps        Caps
+	Masks       []string
+	Credential  string
+	Deny        []string
+	Ran         string
+	Params      []Param
+	Columns     []Column
 }
 
 var Specs = []Spec{
-	{Family: "orders", Name: "get_order", Verb: VerbGet, Params: []Param{{Name: "order_id", Type: "string", Required: true}}, Columns: []Column{{Name: "order_id", Type: "string"}, {Name: "customer_email", Type: "string", Mask: MaskPartial}, {Name: "status", Type: "string"}, {Name: "total_cents", Type: "int64"}, {Name: "created_at", Type: "time"}}},
-	{Family: "orders", Name: "list_orders", Verb: VerbList, Params: []Param{{Name: "status", Type: "string", Enum: []string{"pending", "paid", "cancelled"}}, {Name: "limit", Type: "int32"}}, Columns: []Column{{Name: "order_id", Type: "string"}, {Name: "total_cents", Type: "int64"}}},
-	{Family: "payments", Name: "list_payments", Verb: VerbList, Params: nil, Columns: []Column{{Name: "payment_id", Type: "string"}, {Name: "card_number", Type: "string", Mask: MaskFull}, {Name: "payer_token", Type: "string", Mask: MaskHash}, {Name: "amount", Type: "float64"}, {Name: "settled_at", Type: "time"}}},
+	{Family: "orders", Backend: "warehouse", Name: "get_order", Method: "GetOrder", Verb: VerbGet, Description: "One order by id.", Params: []Param{{Name: "order_id", Type: "string", Required: true}}, Columns: []Column{{Name: "order_id", Type: "string"}, {Name: "customer_email", Type: "string", Mask: MaskPartial}, {Name: "status", Type: "string"}, {Name: "total_cents", Type: "int64"}, {Name: "created_at", Type: "time"}}},
+	{Family: "orders", Backend: "warehouse", Name: "list_orders", Method: "ListOrders", Verb: VerbList, Params: []Param{{Name: "status", Type: "string", Enum: []string{"pending", "paid", "cancelled"}}, {Name: "limit", Type: "int32"}}, Columns: []Column{{Name: "order_id", Type: "string"}, {Name: "total_cents", Type: "int64"}}},
+	{Family: "orders", Backend: "warehouse", ID: "orders.recent", Name: "orders.recent", Method: "RecentOrders", Verb: VerbList, Description: "Orders placed in the last day.", Resource: "orders", Caps: Caps{Rows: 500, Timeout: 30 * time.Second}, Masks: []string{"pii"}, Credential: "reader", Deny: []string{"internal_notes"}, Ran: "orders recent --since {since}", Params: []Param{{Name: "since", Type: "string"}}, Columns: []Column{{Name: "order_id", Type: "string"}, {Name: "tags", Type: "strings"}, {Name: "attributes", Type: "map"}}},
+	{Family: "payments", Name: "list_payments", Method: "ListPayments", Verb: VerbList, Params: nil, Columns: []Column{{Name: "payment_id", Type: "string"}, {Name: "card_number", Type: "string", Mask: MaskFull}, {Name: "payer_token", Type: "string", Mask: MaskHash}, {Name: "amount", Type: "float64"}, {Name: "settled_at", Type: "time"}}},
 }
 
 func SpecFor(name string) (Spec, bool) {
 	for _, s := range Specs {
-		if s.Name == name {
+		if s.Name == name || (s.ID != "" && s.ID == name) {
 			return s, true
 		}
 	}
@@ -59,6 +75,7 @@ func SpecFor(name string) (Spec, bool) {
 type Reader interface {
 	GetOrder(ctx context.Context, p GetOrderParams) (GetOrderRow, error)
 	ListOrders(ctx context.Context, p ListOrdersParams) ([]ListOrdersRow, error)
+	RecentOrders(ctx context.Context, p RecentOrdersParams) ([]RecentOrdersRow, error)
 	ListPayments(ctx context.Context, p ListPaymentsParams) ([]ListPaymentsRow, error)
 }
 
@@ -98,6 +115,20 @@ func (p ListOrdersParams) Validate() error {
 type ListOrdersRow struct {
 	OrderID    string `json:"order_id"`
 	TotalCents int64  `json:"total_cents"`
+}
+
+type RecentOrdersParams struct {
+	Since string `json:"since,omitempty"`
+}
+
+func (p RecentOrdersParams) Validate() error {
+	return nil
+}
+
+type RecentOrdersRow struct {
+	OrderID    string            `json:"order_id"`
+	Tags       []string          `json:"tags,omitempty"`
+	Attributes map[string]string `json:"attributes,omitempty"`
 }
 
 type ListPaymentsParams struct{}

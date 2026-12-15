@@ -1,4 +1,5 @@
 family: orders
+backend: warehouse
 ops:
   - name: get_order
     verb: get
@@ -39,3 +40,26 @@ ops:
       - name: total_cents
         type: int64
         required: true
+  - id: orders.recent
+    method: RecentOrders
+    verb: list
+    description: Orders placed in the last day.
+    resource: orders
+    caps:
+      rows: 500
+      timeout: 30s
+    mask: [pii]
+    credential: reader
+    deny: [internal_notes]
+    ran: "orders recent --since {since}"
+    x-owner: sales
+    params:
+      - name: since
+    returns:
+      - name: order_id
+        type: string
+        required: true
+      - name: tags
+        type: strings
+      - name: attributes
+        type: map

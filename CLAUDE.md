@@ -205,27 +205,38 @@ Append-only (ordered): lock key `NNNN`, value `<name> sha256:<hex>`. An edited, 
 
 ```
 forge-gen render --target go-ops --input spec/ops --out ops/ops_gen.go --package ops \
-  [--property maskKinds=full,partial,hash] [--check]
+  [--property maskKinds=full,partial,hash] [--property maskCategories=pii,secret] [--property types=Sensitive:string] [--check]
 ```
 
 Input: one `<family>.yaml` per op family (example: `examples/ops`).
 
 ```yaml
 family: orders
+backend: warehouse                # optional, family level
+types: {Sensitive: string}        # optional named scalars, as go-events
 ops:
-  - name: list_orders
+  - id: orders.recent             # dotted identity; or name: snake_case; at least one
+    method: RecentOrders          # optional Go method; default Pascal(name or id)
     verb: list                    # get | list
+    description: Orders of the last day.
+    resource: orders
+    caps: {rows: 500, timeout: 30s}   # timeout <n><ns|us|ms|s|m|h> -> time.Duration
+    mask: [pii]                   # op-level mask categories; closed only when maskCategories is set
+    credential: reader
+    deny: [internal_notes]
+    ran: "orders recent --since {since}"
     params:
-      - {name: status, type: string, enum: [pending, paid]}
-    row:
+      - name: since               # a param without type is a string
+    returns:                      # alias of row; declare one of them
       - {name: order_id, type: string, required: true}
-      - {name: customer_email, type: string, mask: partial}
+      - {name: email, type: string, mask: partial}
+    x-owner: sales                # x-<key> / ext: {<key>: ...} pass through as ext.<key> (family, op, field)
 ```
 
-Output: `Verb`, `MaskKind` (one const per kind, `MaskNone` = absent), `Param`, `Column`, `Spec` + `Specs` + `SpecFor`, one `<Op>Params` struct with `Validate()` and one `<Op>Row` struct per op, and one `Reader` interface (`get` returns the row, `list` a slice).
-Mask kinds: the closed set comes from the `maskKinds` property (default `full,partial,hash`); a row field's `mask` outside it is refused, and so is a mask on a param.
-Refused: a verb other than get/list, an empty row, a param that becomes `Validate`, an op name that two families both declare (one `Reader` method), a file name that is not `<family>.yaml`, unknown keys. Field types as `go-events`.
-Templates: `file.go.j2`, `op.j2`, `validate_field.j2`.
+Output: `Verb`, `MaskKind` (one const per kind, `MaskNone` = absent), `Param`, `Column`, `Caps`, `Spec` (Family, Backend, ID, Name, Method, Verb, Description, Resource, Caps, Masks, Credential, Deny, Ran, Params, Columns) + `Specs` + `SpecFor` (by name or id), one `<Method>Params` struct with `Validate()` and one `<Method>Row` struct per op, and one `Reader` interface (`get` returns the row, `list` a slice).
+Mask kinds: the closed column set comes from the `maskKinds` property (default `full,partial,hash`); a row field's `mask` outside it is refused, and so is a mask on a param.
+Refused: a verb other than get/list, an empty row, both `row` and `returns`, a bad `caps` value or key, repeated mask categories or deny entries, a param that becomes `Validate`, an op without name or id, two ops that become one `Reader` method or one name, a generated type that another declaration names, a file name that is not `<family>.yaml`, unknown keys. Field types as `go-events`.
+Templates: `file.go.j2`, `op.j2`, `validate_field.j2`; `families`, `o.ext`, `f.ext`, `o.caps`, `o.spec_literal` are in the context.
 
 ## Design Decisions
 

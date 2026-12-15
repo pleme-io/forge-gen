@@ -8,23 +8,58 @@ import (
 )
 {% endif %}
 
+type Token struct {
+	Name     string
+	Position int
+}
+
 type Schema struct {
 	Subject     string
 	Version     int
 	DataSchema  string
 	Stream      string
 	Fingerprint string
+	Pattern     bool
+	Tokens      []Token
 }
 
 var Schemas = []Schema{
 {% for e in events %}
-	{Subject: {{ e.subject|goquote }}, Version: {{ e.version }}, DataSchema: {{ e.dataschema|goquote }}, Stream: {{ e.stream|goquote }}, Fingerprint: {{ e.fingerprint|goquote }}},
+	{Subject: {{ e.subject|goquote }}, Version: {{ e.version }}, DataSchema: {{ e.dataschema|goquote }}, Stream: {{ e.stream|goquote }}, Fingerprint: {{ e.fingerprint|goquote }}{% if e.pattern %}, Pattern: true, Tokens: {{ e.tokens_literal }}{% endif %}},
 {% endfor %}
+}
+
+func (s Schema) Matches(subject string) bool {
+	if !s.Pattern {
+		return s.Subject == subject
+	}
+	want := strings.Split(s.Subject, ".")
+	got := strings.Split(subject, ".")
+	if len(want) != len(got) {
+		return false
+	}
+	for i, w := range want {
+		if got[i] == "" {
+			return false
+		}
+		if strings.HasPrefix(w, "<") && strings.HasSuffix(w, ">") {
+			continue
+		}
+		if w != got[i] {
+			return false
+		}
+	}
+	return true
 }
 
 func SchemaFor(subject string, version int) (Schema, bool) {
 	for _, s := range Schemas {
-		if s.Subject == subject && s.Version == version {
+		if !s.Pattern && s.Version == version && s.Subject == subject {
+			return s, true
+		}
+	}
+	for _, s := range Schemas {
+		if s.Pattern && s.Version == version && s.Matches(subject) {
 			return s, true
 		}
 	}

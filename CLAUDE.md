@@ -150,20 +150,26 @@ dataschemaPrefix = "urn:example"
 
 ```
 forge-gen render --target go-events --input spec/events --out events/events_gen.go --package events \
-  [--property dataschemaPrefix=urn:example] [--check]
+  [--property dataschemaPrefix=urn:example] [--property types=Sensitive:string] [--check]
 ```
 
 Input: one `<subject>.v<N>.yaml` per published version (example: `examples/events`).
 
 ```yaml
-subject: orders.created          # dot-separated [a-z][a-z0-9_-]* segments
+subject: cdc.<schema>.<table>.<op>   # dot-separated [a-z][a-z0-9_-]* segments; <token> segments need pattern: true
 version: 1
-stream: ORDERS                   # [A-Za-z0-9_-]+
-dataschema: urn:x:orders:1       # optional; default <dataschemaPrefix>:<subject>:v<N>, prefix default urn:schema
+stream: CDC                          # [A-Za-z0-9_-]+
+pattern: true                        # optional; a wildcard family, file name drops the <>: cdc.schema.table.op.v1.yaml
+type: ChangeEvent                    # optional Go type name; default <Subject>V<N>
+dataschema: urn:x:cdc:1              # optional; default <dataschemaPrefix>:<subject>:v<N>, prefix default urn:schema
+types:                               # optional named scalars for this file; the property `types=Name:base,...` declares them for all files
+  Sensitive: string                  # or {base: string, go: secure.Sensitive, import: example.com/secure}
 fields:
-  - {name: order_id, type: string, required: true}
-  - {name: status, type: string, enum: [pending, paid]}
-  - {name: created_at, type: time}
+  - {name: op, type: string, required: true, enum: [insert, update, delete]}
+  - {name: after, type: map}
+  - {name: row_token, type: Sensitive}
+  - {name: schema, type: string, goName: SchemaName}
+x-owner: billing                     # any x-<key> or ext: {<key>: ...} reaches templates as ext.<key> (file and field level)
 ```
 
 | Field type | Accepted spellings (JSON Schema / AsyncAPI payload spellings map 1:1) | Go |
@@ -171,15 +177,19 @@ fields:
 | string | `string` | `string` |
 | time | `time`, `string` + `format: date-time` | `time.Time` |
 | bytes | `bytes`, `string` + `format: byte` | `[]byte` |
+| strings | `strings`, `[]string`, `array` + `items: {type: string}` | `[]string` |
+| map | `map`, `map[string]string`, `object` + `additionalProperties: {type: string}` | `map[string]string` |
 | bool | `bool`, `boolean` | `bool`, `*bool` when optional |
+| int | `int` | `int`, `*int` when optional |
 | int32 | `int32`, `integer` + `format: int32` | `int32`, `*int32` when optional |
 | int64 | `int64`, `integer`, `integer` + `format: int64` | `int64`, `*int64` when optional |
-| float64 | `float64`, `number`, `number` + `format: double` | `float64`, `*float64` when optional |
+| float64 | `float`, `float64`, `number`, `number` + `format: double` | `float64`, `*float64` when optional |
+| declared | a `types:` name | the declared Go type, never its base; the base picks the required check and whether enum applies |
 
-Output: `Schema` + `Schemas` (subject, version, dataschema URN, stream, fingerprint) + `SchemaFor`, one `<Subject>V<N>` struct per version with `Schema()` and `Validate()` (required string/time/bytes non-zero, enum membership; an optional enum admits `""`).
-Fingerprint: `sha256:` over canonical JSON of subject, version and each field's name, type, required and enum; description, stream and dataschema stay outside it. Lock key `<subject>.v<N>`: a published fingerprint is frozen and a published version cannot be removed.
-Refused: enum on a non-string, an unknown type, a field that becomes `Schema`/`Validate`, a duplicate field, `mask`, unknown keys, a file name that is not `<subject>.v<N>.yaml`, two subjects that become one Go type.
-Templates: `file.go.j2`, `event.j2`, `validate_field.j2`.
+Output: `Token`, `Schema` + `Schemas` (subject, version, dataschema URN, stream, fingerprint, `Pattern`, `Tokens` with name and segment position), `Schema.Matches` (a token matches any one non-empty segment), `SchemaFor` (exact subjects first, then patterns), one struct per version with `Schema()` and `Validate()` (required string/time/bytes/strings/map non-zero, enum membership; an optional enum admits `""`).
+Fingerprint: `sha256:` over canonical JSON of subject, version, stream, pattern and each field's name, type (a declared type by its name), required and enum. A stream change is a routing change and so a contract change. Description, dataschema, `type` and `goName` stay outside it. Lock key `<subject>.v<N>`: a published fingerprint is frozen and a published version cannot be removed.
+Refused: enum on a non-string base, an unknown type (the message lists declared ones), a field that becomes `Schema`/`Validate` (set `goName`), a struct or declared type named `Schema`/`Schemas`/`SchemaFor`/`Token`, a duplicate field, `mask`, a pattern flag that disagrees with the tokens, a repeated token, both `x-k` and `ext.k`, unknown keys, a file name that is not `<subject>.v<N>.yaml`, two declarations that become one Go type.
+Templates: `file.go.j2`, `event.j2`, `validate_field.j2`; `e.ext`, `f.ext`, `e.tokens`, `e.pattern` are in the context.
 
 ### `go-migrations`
 

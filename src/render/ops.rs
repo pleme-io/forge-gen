@@ -69,7 +69,7 @@ fn params_literal(fields: &[Field]) -> String {
         .map(|f| {
             let mut parts = vec![
                 format!("Name: {}", go::quote(&f.name)),
-                format!("Type: {}", go::quote(f.kind.canonical())),
+                format!("Type: {}", go::quote(&f.kind)),
             ];
             if f.required {
                 parts.push(String::from("Required: true"));
@@ -90,7 +90,7 @@ fn columns_literal(fields: &[Field]) -> String {
         .map(|f| {
             let mut parts = vec![
                 format!("Name: {}", go::quote(&f.name)),
-                format!("Type: {}", go::quote(f.kind.canonical())),
+                format!("Type: {}", go::quote(&f.kind)),
             ];
             if let Some(mask) = &f.mask {
                 parts.push(format!("Mask: Mask{}", go::pascal(mask)));
@@ -153,9 +153,12 @@ fn load(path: &Path, kinds: &[&str]) -> Result<(String, Vec<Op>), RenderError> {
             return fail(format!("op {}: row needs at least one field", op.name));
         }
         let owner = format!("op {} params", op.name);
-        let params = go::resolve_fields(path, &owner, &op.params, PARAM_RESERVED, None)?;
+        let types = go::Types::default();
+        let rules = go::Rules { reserved: PARAM_RESERVED, allow_mask: None, types: &types, default_kind: None };
+        let params = go::resolve_fields(path, &owner, &op.params, &rules)?;
         let owner = format!("op {} row", op.name);
-        let row = go::resolve_fields(path, &owner, &op.row, ROW_RESERVED, Some(kinds))?;
+        let rules = go::Rules { reserved: ROW_RESERVED, allow_mask: Some(kinds), types: &types, default_kind: None };
+        let row = go::resolve_fields(path, &owner, &op.row, &rules)?;
         let go_name = go::pascal(&op.name);
         ops.push(Op {
             family: spec.family.clone(),

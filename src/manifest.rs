@@ -255,7 +255,7 @@ pub struct GenerateConfig {
     pub parallel: bool,
     /// Comma-separated key=value pairs forwarded to openapi-generator-cli's
     /// `--additional-properties` flag for SDK / server / schema / doc targets.
-    /// Example: `packageName=akeyless,packageVersion=0.1.0,withGoMod=true`.
+    /// Example: `packageName=example,packageVersion=0.1.0,withGoMod=true`.
     pub openapi_additional_properties: Option<String>,
     /// Forwarded to openapi-generator-cli's `--git-user-id`. Used by the Go
     /// generator (and others) to fill the module path in the generated `go.mod`.

@@ -196,7 +196,7 @@ pub struct Args {
 
     /// Comma-separated `key=value` pairs forwarded to openapi-generator-cli's
     /// `--additional-properties` flag (e.g.
-    /// `packageName=akeyless,packageVersion=0.1.0,withGoMod=true`).
+    /// `packageName=example,packageVersion=0.1.0,withGoMod=true`).
     /// Applies to SDK / server / schema / doc targets that go through
     /// `openapi-generator-cli`; ignored by `iac-forge` / `mcp-forge` /
     /// `completion-forge` task types.
@@ -276,7 +276,7 @@ pub async fn run(args: Args) -> Result<()> {
     }
 
     // openapi-generator-cli's parser chokes on YAML inputs that contain
-    // datetime literals (the akeyless OpenAPI is the canonical reproducer:
+    // datetime literals (see
     // https://github.com/OpenAPITools/openapi-generator/issues/9203).
     // We side-step the issue by transparently transcoding YAML → JSON
     // through serde_yaml + serde_json once, up front, and pointing every
@@ -1084,10 +1084,10 @@ mod tests {
             output_dir: "./out/sdk/go".to_string(),
             template_dir: None,
             additional_properties: Some(
-                "packageName=akeyless,packageVersion=0.1.0,withGoMod=true".to_string(),
+                "packageName=example,packageVersion=0.1.0,withGoMod=true".to_string(),
             ),
             git_user_id: Some("pleme-io".to_string()),
-            git_repo_id: Some("akeyless-go".to_string()),
+            git_repo_id: Some("example-go".to_string()),
         };
         let args = task.build_args();
         assert_eq!(
@@ -1103,9 +1103,9 @@ mod tests {
                 "--git-user-id",
                 "pleme-io",
                 "--git-repo-id",
-                "akeyless-go",
+                "example-go",
                 "--additional-properties",
-                "packageName=akeyless,packageVersion=0.1.0,withGoMod=true",
+                "packageName=example,packageVersion=0.1.0,withGoMod=true",
             ]
         );
     }

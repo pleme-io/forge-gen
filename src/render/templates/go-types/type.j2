@@ -1,0 +1,91 @@
+{% if t.kind == "enum" %}
+type {{ t.name }} string
+
+const (
+{{ t.consts }}
+)
+
+func (v {{ t.name }}) Valid() bool {
+	switch v {
+	case {{ t.cases }}:
+		return true
+	}
+	return false
+}
+
+func check{{ t.name }}(raw json.RawMessage, path string) []string {
+	return text(oneOf({{ t.values }}))(raw, path)
+}
+{% else %}
+{% if t.kind == "object" %}
+type {{ t.name }} struct {
+{{ t.fields }}
+}
+{% elif t.kind == "sum" %}
+type {{ t.name }} struct {
+{{ t.fields }}
+}
+
+func (v {{ t.name }}) MarshalJSON() ([]byte, error) {
+	switch {
+{% for a in t.arms %}
+	case v.{{ a.field }} != nil:
+		return json.Marshal({% if a.deref %}*{% endif %}v.{{ a.field }})
+{% endfor %}
+	}
+	return []byte("null"), nil
+}
+
+func (v *{{ t.name }}) UnmarshalJSON(data []byte) error {
+	switch kind(data) {
+{% for a in t.arms %}
+	case "{{ a.kind }}":
+		return json.Unmarshal(data, &v.{{ a.field }})
+{% endfor %}
+	}
+	return fmt.Errorf("{{ t.noun }} is {{ t.arms_noun }}")
+}
+{% else %}
+type {{ t.name }} {{ t.alias }}
+{% endif %}
+
+func Decode{{ t.name }}(data []byte) ({{ t.name }}, error) {
+	var v {{ t.name }}
+	err := decode(data, {{ t.noun|goquote }}, check{{ t.name }}, &v)
+	return v, err
+}
+
+func (v {{ t.name }}) Validate() error {
+	return validate(v, check{{ t.name }})
+}
+{% if t.defaults %}
+
+func (v {{ t.name }}) WithDefaults() {{ t.name }} {
+{% for d in t.defaults %}
+	if v.{{ d.field }} == nil {
+		d := {{ d.value }}
+		v.{{ d.field }} = &d
+	}
+{% endfor %}
+	return v
+}
+{% endif %}
+
+func check{{ t.name }}(raw json.RawMessage, path string) []string {
+{% if t.kind == "object" %}
+	return object({{ t.noun|goquote }}, {{ "true" if t.strict else "false" }}, []field{
+{% for c in t.checks %}
+		{{ c }}
+{% endfor %}
+	})(raw, path)
+{% elif t.kind == "sum" %}
+	return sum({{ t.arms_noun|goquote }},
+{% for a in t.arms %}
+		arm{kind: "{{ a.kind }}", check: {{ a.check }}},
+{% endfor %}
+	)(raw, path)
+{% else %}
+	return {{ t.check }}(raw, path)
+{% endif %}
+}
+{% endif %}

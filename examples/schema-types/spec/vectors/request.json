@@ -1,0 +1,29 @@
+{
+  "contract": "model-socket",
+  "revision": "1.2",
+  "kind": "request",
+  "note": "Validate a native request against #/$defs/Request. expect.valid false lists the problems each implementation must report, in any order; the socket answers refused/bad_request with zero provider calls (MSS-1).",
+  "base": {
+    "socket": "1",
+    "call_id": "01JZVECTOR0000000000000000",
+    "task": {"class": "vector.check", "op": "generate"},
+    "messages": [{"role": "user", "content": [{"type": "text", "text": "hi"}]}],
+    "budget": {"max_micros": 1000, "max_output_tokens": 64},
+    "egress": "remote"
+  },
+  "cases": [
+    {"id": "request-base-is-valid", "patch": {}, "expect": {"valid": true}},
+    {"id": "request-missing-call-id", "remove": ["call_id"], "expect": {"valid": false, "problems": ["missing call_id"]}},
+    {"id": "request-missing-task", "remove": ["task"], "expect": {"valid": false, "problems": ["missing task"]}},
+    {"id": "request-missing-budget", "remove": ["budget"], "expect": {"valid": false, "problems": ["missing budget"]}},
+    {"id": "request-missing-egress", "remove": ["egress"], "expect": {"valid": false, "problems": ["missing egress"]}},
+    {"id": "request-unknown-top-level-field", "patch": {"egres": "none"}, "expect": {"valid": false, "problems": ["unknown field egres"]}},
+    {"id": "request-bad-egress", "patch": {"egress": "everywhere"}, "expect": {"valid": false, "problems": ["egress is one of none, local, remote"]}},
+    {"id": "request-wrong-socket-major", "patch": {"socket": "2"}, "expect": {"valid": false, "problems": ["socket version 2 is not served; legal: 1"]}},
+    {"id": "request-bad-role", "patch": {"messages": [{"role": "tool", "content": [{"type": "text", "text": "x"}]}]}, "expect": {"valid": false, "problems": ["a message role is one of system, user, assistant"]}},
+    {"id": "request-ext-provider-depth-valid", "patch": {"ext": {"provider": {"depth": "high"}}}, "expect": {"valid": true}},
+    {"id": "request-ext-provider-depth-unknown", "patch": {"ext": {"provider": {"depth": "extreme"}}}, "expect": {"valid": false, "problems": ["ext.provider.depth is one of low, medium, high, max"]}},
+    {"id": "request-ext-unknown-key", "patch": {"ext": {"thinking": {"type": "adaptive"}}}, "expect": {"valid": false, "problems": ["unknown field ext.thinking"]}},
+    {"id": "request-json-output-with-schema-valid", "patch": {"output": {"format": "json", "schema": {"type": "object"}}}, "expect": {"valid": true}}
+  ]
+}

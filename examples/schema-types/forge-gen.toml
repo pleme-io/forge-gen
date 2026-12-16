@@ -1,0 +1,14 @@
+[render.go-types]
+input = "spec/model-socket.schema.yaml"
+out = "go/types_gen.go"
+package = "socket"
+
+[render.rust-types]
+input = "spec/model-socket.schema.yaml"
+out = "rust/model_socket.rs"
+package = "model_socket"
+
+[render.blue-types]
+input = "spec/model-socket.schema.yaml"
+out = "blue/contract.b"
+package = "contract"

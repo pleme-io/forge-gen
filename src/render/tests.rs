@@ -21,7 +21,10 @@ impl Target for Words {
     }
 
     fn lock_policy(&self) -> LockPolicy {
-        LockPolicy { ordered: true }
+        LockPolicy {
+            ordered: true,
+            rewritable: false,
+        }
     }
 
     fn plan(

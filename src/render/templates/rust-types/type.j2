@@ -1,0 +1,98 @@
+{% if t.kind == "enum" %}
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize)]
+pub enum {{ t.name }} {
+{% for v in t.variants %}
+    #[serde(rename = {{ v.value }})]
+    {{ v.name }},
+{% endfor %}
+}
+
+impl {{ t.name }} {
+    pub const ALL: &'static [Self] = &[{% for v in t.variants %}Self::{{ v.name }}{% if not loop.last %}, {% endif %}{% endfor %}];
+
+    #[must_use]
+    pub const fn as_str(self) -> &'static str {
+        match self {
+{% for v in t.variants %}
+            Self::{{ v.name }} => {{ v.value }},
+{% endfor %}
+        }
+    }
+}
+
+fn check_{{ t.snake }}(v: &Value, path: &str) -> Vec<String> {
+    text(v, path, &Text { one_of: &[{{ t.one_of }}], ..Text::ANY })
+}
+{% else %}
+{% if t.kind == "object" %}
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+{% if t.strict %}
+#[serde(deny_unknown_fields)]
+{% endif %}
+pub struct {{ t.name }} {
+{% for f in t.fields %}
+{% if f.attr %}
+    {{ f.attr }}
+{% endif %}
+    pub {{ f.name }}: {{ f.ty }},
+{% endfor %}
+}
+{% elif t.kind == "sum" %}
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(untagged)]
+pub enum {{ t.name }} {
+{% for a in t.arms %}
+    {{ a.name }}({{ a.ty }}),
+{% endfor %}
+}
+{% else %}
+pub type {{ t.name }} = {{ t.alias }};
+{% endif %}
+
+pub fn decode_{{ t.snake }}(text: &str) -> Result<{{ t.name }}, Vec<String>> {
+    decode(text, {{ t.noun|goquote }}, check_{{ t.snake }})
+}
+{% if t.kind == "alias" %}
+
+pub fn validate_{{ t.snake }}(v: &{{ t.name }}) -> Result<(), Vec<String>> {
+    validate(v, check_{{ t.snake }})
+}
+{% else %}
+
+impl {{ t.name }} {
+    pub fn validate(&self) -> Result<(), Vec<String>> {
+        validate(self, check_{{ t.snake }})
+    }
+{% if t.defaults %}
+
+    #[must_use]
+    pub fn with_defaults(mut self) -> Self {
+{% for d in t.defaults %}
+        if self.{{ d.field }}.is_none() {
+            self.{{ d.field }} = Some({{ d.value }});
+        }
+{% endfor %}
+        self
+    }
+{% endif %}
+}
+{% endif %}
+
+fn check_{{ t.snake }}(v: &Value, path: &str) -> Vec<String> {
+{% if t.kind == "object" %}
+    object(v, path, {{ t.noun|goquote }}, {{ "true" if t.strict else "false" }}, &[
+{% for c in t.checks %}
+        {{ c }}
+{% endfor %}
+    ])
+{% elif t.kind == "sum" %}
+    sum(v, path, {{ t.arms_noun|goquote }}, &[
+{% for a in t.arms %}
+        ("{{ a.kind }}", {{ a.check }}),
+{% endfor %}
+    ])
+{% else %}
+    ({{ t.check }})(v, path)
+{% endif %}
+}
+{% endif %}

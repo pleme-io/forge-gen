@@ -1,0 +1,49 @@
+{% if t.kind == "enum" %}
+@doc """
+{{ t.upper }}: every value of {{ t.noun }}.
+
+    member?({{ t.example }}, {{ t.upper }}) #=> true
+"""
+{{ t.set }}
+
+@doc """
+problems_{{ t.snake }}: why a value is not {{ t.a_noun }}.
+
+    problems_{{ t.snake }}({{ t.example }}) #=> []
+"""
+def problems_{{ t.snake }}(value, path?)
+  {{ t.body }}
+end
+{% else %}
+{% if t.defaults %}
+@doc """
+{{ t.upper }}_DEFAULTS: the value each defaulted field of {{ t.a_noun }} takes when absent.
+
+    {{ t.upper }}_DEFAULTS[{{ t.default_key }}] #=> {{ t.default_value }}
+"""
+{{ t.defaults }}
+
+{% endif %}
+@doc """
+problems_{{ t.snake }}: why a value is not {{ t.a_noun }}, one problem each, at its JSON path; path places it inside a larger value.
+
+    problems_{{ t.snake }}(nil) == [] #=> false
+"""
+def problems_{{ t.snake }}(value, path?)
+  {{ t.body }}
+end
+
+@doc """
+decode_{{ t.snake }}: the {{ t.noun }} a JSON text holds, or a bad_request refusal naming every problem.
+
+    kyohi::ok?(decode_{{ t.snake }}("")) #=> false
+"""
+def decode_{{ t.snake }}(text)
+  {{ t.decoder }}
+end
+
+test "{{ t.snake }}: problems name what is wrong, and decode refuses what is not JSON"
+  assert problems_{{ t.snake }}(nil) != []
+  assert not kyohi::ok?(decode_{{ t.snake }}("{"))
+end
+{% endif %}

@@ -1,0 +1,286 @@
+@moduledoc """
+{{ package }}: the {{ contract.name }} contract, revision {{ contract.revision }} (wire {{ contract.wire }}), as closed sets, problem checks and decoders generated from its JSON Schema. A problem names the JSON path it sits at, and a decoder answers the value or a bad_request refusal naming every problem.
+
+    CONTRACT_NAME #=> {{ contract.name|goquote }}
+"""
+
+use("kyohi", %i[ok refusal refused])
+use("retsu", [:flat_map])
+
+@doc """
+CONTRACT_NAME: the contract these checks were generated from.
+
+    CONTRACT_NAME #=> {{ contract.name|goquote }}
+"""
+CONTRACT_NAME = {{ contract.name|goquote }}
+
+@doc """
+CONTRACT_WIRE: the wire major of the contract.
+
+    CONTRACT_WIRE #=> {{ contract.wire|goquote }}
+"""
+CONTRACT_WIRE = {{ contract.wire|goquote }}
+
+@doc """
+CONTRACT_REVISION: the revision of the contract.
+
+    CONTRACT_REVISION #=> {{ contract.revision|goquote }}
+"""
+CONTRACT_REVISION = {{ contract.revision|goquote }}
+
+@doc """
+CONTRACT_DIGEST: the sha256 of the schema bytes these checks were generated from.
+
+    CONTRACT_DIGEST #=> {{ contract.digest|goquote }}
+"""
+CONTRACT_DIGEST = {{ contract.digest|goquote }}
+
+@doc """
+at: the JSON path of a name inside a path; an item path such as "a message" reads as a phrase.
+
+    [at("", "task"), at("task", "class"), at("a message", "role")] #=> ["task", "task.class", "a message role"]
+"""
+def at(path, name)
+  if path.nil? or path == ""
+    name
+  elsif starts_with?(path, "a ") or starts_with?(path, "an ")
+    "#{path} #{name}"
+  else
+    "#{path}.#{name}"
+  end
+end
+
+@doc """
+subject: the path a problem names, or "the value" at the top.
+
+    subject("") #=> "the value"
+"""
+def subject(path)
+  if path.nil? or path == ""
+    "the value"
+  else
+    path
+  end
+end
+
+@doc """
+kind_of: the JSON kind of a value.
+
+    kind_of([]) #=> "array"
+"""
+def kind_of(value)
+  if string?(value)
+    "string"
+  elsif list?(value)
+    "array"
+  elsif map?(value)
+    "object"
+  elsif boolean?(value)
+    "boolean"
+  elsif number?(value)
+    "number"
+  else
+    "null"
+  end
+end
+
+@doc """
+text_problems: why a value is not a string that meets its rules (exact, min_length, pattern with matches, one_of).
+
+    text_problems("2", "socket", {exact: "1"}) #=> ["socket version 2 is not served; legal: 1"]
+"""
+def text_problems(value, path, rules)
+  if not string?(value)
+    ["#{subject(path)} is a string"]
+  else
+    append(
+      if rules[:exact] != nil and value != rules[:exact]
+        [
+          "#{subject(path)} version #{value} is not served; legal: #{rules[:exact]}"
+        ]
+      else
+        []
+      end,
+      if rules[:min_length] != nil and length(value) < rules[:min_length]
+        ["#{subject(path)} is at least #{rules[:min_length]} characters long"]
+      else
+        []
+      end,
+      if rules[:matches] != nil and not rules[:matches](value)
+        ["#{subject(path)} matches #{rules[:pattern]}"]
+      else
+        []
+      end,
+      if rules[:one_of] != nil and not member?(value, rules[:one_of])
+        ["#{subject(path)} is one of #{join(rules[:one_of], ", ")}"]
+      else
+        []
+      end
+    )
+  end
+end
+
+@doc """
+integer_problems: why a value is not an integer at or above a minimum (nil for none).
+
+    integer_problems(-1, "budget.max_micros", 0) #=> ["budget.max_micros is at least 0"]
+"""
+def integer_problems(value, path, minimum)
+  if not integer?(value)
+    ["#{subject(path)} is an integer"]
+  elsif minimum != nil and value < minimum
+    ["#{subject(path)} is at least #{minimum}"]
+  else
+    []
+  end
+end
+
+@doc """
+boolean_problems: why a value is not a boolean.
+
+    boolean_problems("yes", "shadow") #=> ["shadow is a boolean"]
+"""
+def boolean_problems(value, path)
+  if boolean?(value)
+    []
+  else
+    ["#{subject(path)} is a boolean"]
+  end
+end
+
+@doc """
+free_problems: why a value is not an object of any shape.
+
+    free_problems([], "input") #=> ["input is an object"]
+"""
+def free_problems(value, path)
+  if map?(value)
+    []
+  else
+    ["#{subject(path)} is an object"]
+  end
+end
+
+@doc """
+list_problems: why a value is not a list of at least a minimum of entries, each checked at its label ("" names it an entry of the path).
+
+    list_problems([], "needs", 1, "", (_v, _p) -> []) #=> ["needs has at least 1 entries"]
+"""
+def list_problems(value, path, minimum, label, each)
+  if not list?(value)
+    ["#{subject(path)} is a list"]
+  else
+    item = if label == ""
+      "an entry of #{subject(path)}"
+    else
+      label
+    end
+    append(
+      if length(value) < minimum
+        ["#{subject(path)} has at least #{minimum} entries"]
+      else
+        []
+      end,
+      flat_map(value, (e) -> each(e, item))
+    )
+  end
+end
+
+@doc """
+dict_problems: why a value is not an object whose every value passes a check, each at its key.
+
+    dict_problems({"a" => 1}, "features", (_v, p) -> ["#{p} is bad"]) #=> ["features.a is bad"]
+"""
+def dict_problems(value, path, each)
+  if not map?(value)
+    ["#{subject(path)} is an object"]
+  else
+    flat_map(map_entries(value), (kv) -> each(kv[1], at(path, kv[0])))
+  end
+end
+
+@doc """
+sum_problems: why a value fits none of the arms of a oneOf, each arm a JSON kind and its check.
+
+    sum_problems(1, "needs", "a string or a list", []) #=> ["needs is a string or a list"]
+"""
+def sum_problems(value, path, noun, arms)
+  found = filter((a) -> a[0] == kind_of(value), arms)
+  if found == []
+    ["#{subject(path)} is #{noun}"]
+  else
+    found[0][1](value, path)
+  end
+end
+
+@doc """
+field_problems: why one field of an object is missing or wrong.
+
+    field_problems({}, "", {name: "call_id", required: true, nullable: false, check: (_v, _p) -> []}) #=> ["missing call_id"]
+"""
+def field_problems(value, path, f)
+  v = get(value, f[:name])
+  if v.nil?
+    if f[:required] and not f[:nullable]
+      ["missing #{at(path, f[:name])}"]
+    else
+      []
+    end
+  else
+    f[:check](v, at(path, f[:name]))
+  end
+end
+
+@doc """
+object_problems: why a value is not an object of its fields; a strict object refuses every field it does not name.
+
+    object_problems({"x" => 1}, "", "task", true, []) #=> ["unknown field x"]
+"""
+def object_problems(value, path, noun, strict, fields)
+  if not map?(value)
+    if path.nil? or path == ""
+      ["the #{noun} is not an object"]
+    else
+      ["#{path} is an object"]
+    end
+  else
+    names = map((f) -> f[:name], fields)
+    append(
+      flat_map(fields, (f) -> field_problems(value, path, f)),
+      if strict
+        map(
+          (k) -> "unknown field #{at(path, k)}",
+          filter(
+            (k) -> not member?(k, names),
+            map((kv) -> kv[0], map_entries(value))
+          )
+        )
+      else
+        []
+      end
+    )
+  end
+end
+
+@doc """
+decode: the value a JSON text holds when its check finds no problem, else a bad_request refusal naming every problem.
+
+    kyohi::ok?(decode("[]", "task", (_v, _p) -> [])) #=> true
+"""
+def decode(text, noun, check)
+  value = json_read(text) rescue :not_json
+  if value == :not_json
+    refused(refusal(:bad_request, "the #{noun} is not JSON"))
+  else
+    found = check(value, "")
+    if found == []
+      ok(value)
+    else
+      refused(refusal(:bad_request, join(found, "; ")))
+    end
+  end
+end
+{% for t in types %}
+
+{% include "type.j2" %}
+{% endfor %}

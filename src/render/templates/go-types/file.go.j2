@@ -1,0 +1,286 @@
+package {{ package }}
+
+import (
+	"bytes"
+	"encoding/json"
+	"fmt"
+	"sort"
+	"strings"
+)
+
+const (
+	ContractName     = {{ contract.name|goquote }}
+	ContractWire     = {{ contract.wire|goquote }}
+	ContractRevision = {{ contract.revision|goquote }}
+	ContractDigest   = {{ contract.digest|goquote }}
+)
+
+type Invalid struct {
+	Problems []string
+}
+
+func (e *Invalid) Error() string {
+	return strings.Join(e.Problems, "; ")
+}
+
+type check func(raw json.RawMessage, path string) []string
+
+type rule func(s, path string) []string
+
+type field struct {
+	name     string
+	required bool
+	nullable bool
+	check    check
+}
+
+type arm struct {
+	kind  string
+	check check
+}
+
+func at(path, name string) string {
+	switch {
+	case path == "":
+		return name
+	case strings.HasPrefix(path, "a ") || strings.HasPrefix(path, "an "):
+		return path + " " + name
+	}
+	return path + "." + name
+}
+
+func subject(path string) string {
+	if path == "" {
+		return "the value"
+	}
+	return path
+}
+
+func kind(raw json.RawMessage) string {
+	t := bytes.TrimLeft(raw, " \t\r\n")
+	if len(t) == 0 {
+		return ""
+	}
+	switch t[0] {
+	case '"':
+		return "string"
+	case '[':
+		return "array"
+	case '{':
+		return "object"
+	case 't', 'f':
+		return "boolean"
+	case 'n':
+		return "null"
+	}
+	return "number"
+}
+
+func text(rules ...rule) check {
+	return func(raw json.RawMessage, path string) []string {
+		var s string
+		if kind(raw) != "string" || json.Unmarshal(raw, &s) != nil {
+			return []string{subject(path) + " is a string"}
+		}
+		var out []string
+		for _, r := range rules {
+			out = append(out, r(s, path)...)
+		}
+		return out
+	}
+}
+
+func exact(want string) rule {
+	return func(s, path string) []string {
+		if s == want {
+			return nil
+		}
+		return []string{fmt.Sprintf("%s version %s is not served; legal: %s", subject(path), s, want)}
+	}
+}
+
+func oneOf(values ...string) rule {
+	return func(s, path string) []string {
+		for _, v := range values {
+			if s == v {
+				return nil
+			}
+		}
+		return []string{subject(path) + " is one of " + strings.Join(values, ", ")}
+	}
+}
+
+func minLength(n int) rule {
+	return func(s, path string) []string {
+		if len([]rune(s)) >= n {
+			return nil
+		}
+		return []string{fmt.Sprintf("%s is at least %d characters long", subject(path), n)}
+	}
+}
+
+func matches(pattern string, f func(string) bool) rule {
+	return func(s, path string) []string {
+		if f(s) {
+			return nil
+		}
+		return []string{subject(path) + " matches " + pattern}
+	}
+}
+
+func integer(minimum ...int64) check {
+	return func(raw json.RawMessage, path string) []string {
+		var n int64
+		if kind(raw) != "number" || json.Unmarshal(raw, &n) != nil {
+			return []string{subject(path) + " is an integer"}
+		}
+		for _, m := range minimum {
+			if n < m {
+				return []string{fmt.Sprintf("%s is at least %d", subject(path), m)}
+			}
+		}
+		return nil
+	}
+}
+
+func boolean() check {
+	return func(raw json.RawMessage, path string) []string {
+		if kind(raw) != "boolean" {
+			return []string{subject(path) + " is a boolean"}
+		}
+		return nil
+	}
+}
+
+func free() check {
+	return func(raw json.RawMessage, path string) []string {
+		if kind(raw) != "object" {
+			return []string{subject(path) + " is an object"}
+		}
+		return nil
+	}
+}
+
+func list(minimum int, label string, each check) check {
+	return func(raw json.RawMessage, path string) []string {
+		var items []json.RawMessage
+		if kind(raw) != "array" || json.Unmarshal(raw, &items) != nil {
+			return []string{subject(path) + " is a list"}
+		}
+		var out []string
+		if len(items) < minimum {
+			out = append(out, fmt.Sprintf("%s has at least %d entries", subject(path), minimum))
+		}
+		item := label
+		if item == "" {
+			item = "an entry of " + subject(path)
+		}
+		for _, r := range items {
+			out = append(out, each(r, item)...)
+		}
+		return out
+	}
+}
+
+func dict(each check) check {
+	return func(raw json.RawMessage, path string) []string {
+		var m map[string]json.RawMessage
+		if kind(raw) != "object" || json.Unmarshal(raw, &m) != nil {
+			return []string{subject(path) + " is an object"}
+		}
+		keys := make([]string, 0, len(m))
+		for k := range m {
+			keys = append(keys, k)
+		}
+		sort.Strings(keys)
+		var out []string
+		for _, k := range keys {
+			out = append(out, each(m[k], at(path, k))...)
+		}
+		return out
+	}
+}
+
+func sum(noun string, arms ...arm) check {
+	return func(raw json.RawMessage, path string) []string {
+		k := kind(raw)
+		for _, a := range arms {
+			if a.kind == k {
+				return a.check(raw, path)
+			}
+		}
+		return []string{subject(path) + " is " + noun}
+	}
+}
+
+func object(noun string, strict bool, fields []field) check {
+	return func(raw json.RawMessage, path string) []string {
+		var m map[string]json.RawMessage
+		if kind(raw) != "object" || json.Unmarshal(raw, &m) != nil {
+			if path == "" {
+				return []string{"the " + noun + " is not an object"}
+			}
+			return []string{path + " is an object"}
+		}
+		var out []string
+		known := make(map[string]bool, len(fields))
+		for _, f := range fields {
+			known[f.name] = true
+			r, ok := m[f.name]
+			null := ok && kind(r) == "null"
+			switch {
+			case !ok || null && f.required && !f.nullable:
+				if f.required {
+					out = append(out, "missing "+at(path, f.name))
+				}
+			case null && f.nullable:
+			default:
+				out = append(out, f.check(r, at(path, f.name))...)
+			}
+		}
+		if strict {
+			var unknown []string
+			for k := range m {
+				if !known[k] {
+					unknown = append(unknown, k)
+				}
+			}
+			sort.Strings(unknown)
+			for _, k := range unknown {
+				out = append(out, "unknown field "+at(path, k))
+			}
+		}
+		return out
+	}
+}
+
+func decode[T any](data []byte, noun string, c check, v *T) error {
+	if !json.Valid(data) {
+		return &Invalid{Problems: []string{"the " + noun + " is not JSON"}}
+	}
+	if problems := c(data, ""); len(problems) > 0 {
+		return &Invalid{Problems: problems}
+	}
+	return json.Unmarshal(data, v)
+}
+
+func validate(v any, c check) error {
+	data, err := json.Marshal(v)
+	if err != nil {
+		return err
+	}
+	if problems := c(data, ""); len(problems) > 0 {
+		return &Invalid{Problems: problems}
+	}
+	return nil
+}
+{% for p in patterns %}
+
+func {{ p.name }}(s string) bool {
+	return {{ p.body }}
+}
+{% endfor %}
+{% for t in types %}
+
+{% include "type.j2" %}
+{% endfor %}

@@ -1,0 +1,200 @@
+#![allow(dead_code, unused_imports)]
+
+use std::collections::BTreeMap;
+
+use serde::{Deserialize, Serialize};
+use serde_json::{Map, Value};
+
+pub const CONTRACT_NAME: &str = {{ contract.name|goquote }};
+pub const CONTRACT_WIRE: &str = {{ contract.wire|goquote }};
+pub const CONTRACT_REVISION: &str = {{ contract.revision|goquote }};
+pub const CONTRACT_DIGEST: &str = {{ contract.digest|goquote }};
+
+type Check<'a> = &'a dyn Fn(&Value, &str) -> Vec<String>;
+
+struct Field<'a> {
+    name: &'static str,
+    required: bool,
+    nullable: bool,
+    check: Check<'a>,
+}
+
+struct Text {
+    exact: Option<&'static str>,
+    min_length: usize,
+    one_of: &'static [&'static str],
+    pattern: Option<(&'static str, fn(&str) -> bool)>,
+}
+
+impl Text {
+    const ANY: Self = Self {
+        exact: None,
+        min_length: 0,
+        one_of: &[],
+        pattern: None,
+    };
+}
+
+fn at(path: &str, name: &str) -> String {
+    if path.is_empty() {
+        name.to_string()
+    } else if path.starts_with("a ") || path.starts_with("an ") {
+        format!("{path} {name}")
+    } else {
+        format!("{path}.{name}")
+    }
+}
+
+fn subject(path: &str) -> &str {
+    if path.is_empty() { "the value" } else { path }
+}
+
+fn kind(v: &Value) -> &'static str {
+    match v {
+        Value::Null => "null",
+        Value::Bool(_) => "boolean",
+        Value::Number(_) => "number",
+        Value::String(_) => "string",
+        Value::Array(_) => "array",
+        Value::Object(_) => "object",
+    }
+}
+
+fn text(v: &Value, path: &str, rules: &Text) -> Vec<String> {
+    let Some(s) = v.as_str() else {
+        return vec![format!("{} is a string", subject(path))];
+    };
+    let mut out = Vec::new();
+    if let Some(want) = rules.exact {
+        if s != want {
+            out.push(format!("{} version {s} is not served; legal: {want}", subject(path)));
+        }
+    }
+    if s.chars().count() < rules.min_length {
+        out.push(format!("{} is at least {} characters long", subject(path), rules.min_length));
+    }
+    if let Some((source, f)) = rules.pattern {
+        if !f(s) {
+            out.push(format!("{} matches {source}", subject(path)));
+        }
+    }
+    if !rules.one_of.is_empty() && !rules.one_of.contains(&s) {
+        out.push(format!("{} is one of {}", subject(path), rules.one_of.join(", ")));
+    }
+    out
+}
+
+fn integer(v: &Value, path: &str, minimum: Option<i64>) -> Vec<String> {
+    let Some(n) = v.as_i64() else {
+        return vec![format!("{} is an integer", subject(path))];
+    };
+    match minimum {
+        Some(m) if n < m => vec![format!("{} is at least {m}", subject(path))],
+        _ => Vec::new(),
+    }
+}
+
+fn boolean(v: &Value, path: &str) -> Vec<String> {
+    if v.is_boolean() {
+        Vec::new()
+    } else {
+        vec![format!("{} is a boolean", subject(path))]
+    }
+}
+
+fn free(v: &Value, path: &str) -> Vec<String> {
+    if v.is_object() {
+        Vec::new()
+    } else {
+        vec![format!("{} is an object", subject(path))]
+    }
+}
+
+fn list(v: &Value, path: &str, minimum: usize, label: &str, each: Check<'_>) -> Vec<String> {
+    let Some(items) = v.as_array() else {
+        return vec![format!("{} is a list", subject(path))];
+    };
+    let mut out = Vec::new();
+    if items.len() < minimum {
+        out.push(format!("{} has at least {minimum} entries", subject(path)));
+    }
+    let item = if label.is_empty() {
+        format!("an entry of {}", subject(path))
+    } else {
+        label.to_string()
+    };
+    for e in items {
+        out.extend(each(e, &item));
+    }
+    out
+}
+
+fn dict(v: &Value, path: &str, each: Check<'_>) -> Vec<String> {
+    let Some(m) = v.as_object() else {
+        return vec![format!("{} is an object", subject(path))];
+    };
+    let mut keys: Vec<&String> = m.keys().collect();
+    keys.sort();
+    keys.into_iter().flat_map(|k| each(&m[k], &at(path, k))).collect()
+}
+
+fn sum(v: &Value, path: &str, noun: &str, arms: &[(&str, Check<'_>)]) -> Vec<String> {
+    match arms.iter().find(|(k, _)| *k == kind(v)) {
+        Some((_, check)) => check(v, path),
+        None => vec![format!("{} is {noun}", subject(path))],
+    }
+}
+
+fn object(v: &Value, path: &str, noun: &str, strict: bool, fields: &[Field<'_>]) -> Vec<String> {
+    let Some(m) = v.as_object() else {
+        return vec![if path.is_empty() {
+            format!("the {noun} is not an object")
+        } else {
+            format!("{path} is an object")
+        }];
+    };
+    let mut out = Vec::new();
+    for f in fields {
+        match m.get(f.name) {
+            Some(Value::Null) if f.nullable => {}
+            None | Some(Value::Null) if f.required => {
+                out.push(format!("missing {}", at(path, f.name)));
+            }
+            None => {}
+            Some(x) => out.extend((f.check)(x, &at(path, f.name))),
+        }
+    }
+    if strict {
+        let mut unknown: Vec<&String> = m
+            .keys()
+            .filter(|k| !fields.iter().any(|f| f.name == k.as_str()))
+            .collect();
+        unknown.sort();
+        out.extend(unknown.into_iter().map(|k| format!("unknown field {}", at(path, k))));
+    }
+    out
+}
+
+fn decode<T: serde::de::DeserializeOwned>(
+    text: &str,
+    noun: &str,
+    check: fn(&Value, &str) -> Vec<String>,
+) -> Result<T, Vec<String>> {
+    let value: Value =
+        serde_json::from_str(text).map_err(|_| vec![format!("the {noun} is not JSON")])?;
+    let problems = check(&value, "");
+    if !problems.is_empty() {
+        return Err(problems);
+    }
+    serde_json::from_value(value).map_err(|e| vec![e.to_string()])
+}
+
+fn validate<T: Serialize>(v: &T, check: fn(&Value, &str) -> Vec<String>) -> Result<(), Vec<String>> {
+    let value = serde_json::to_value(v).map_err(|e| vec![e.to_string()])?;
+    let problems = check(&value, "");
+    if problems.is_empty() { Ok(()) } else { Err(problems) }
+}
+{% for t in types %}
+
+{% include "type.j2" %}
+{% endfor %}

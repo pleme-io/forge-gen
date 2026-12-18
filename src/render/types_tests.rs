@@ -248,3 +248,35 @@ fn the_rust_module_refuses_strict_unknowns_and_keeps_lenient_ones() {
     assert_eq!(generated::Depth::High.as_str(), "high");
     assert_eq!(generated::Depth::ALL.len(), 4);
 }
+
+fn roundtrip_cases() -> Vec<serde_json::Value> {
+    let text = std::fs::read_to_string(example().join("spec/vectors/roundtrip.json")).unwrap();
+    let doc: serde_json::Value = serde_json::from_str(&text).unwrap();
+    doc["cases"].as_array().unwrap().clone()
+}
+
+#[test]
+fn the_rust_module_keeps_a_missing_list_apart_from_an_empty_one() {
+    let cases = roundtrip_cases();
+    assert_eq!(cases.len(), 2);
+    for case in cases {
+        let id = case["id"].as_str().unwrap();
+        assert_eq!(case["def"], "LedgerRow", "{id}");
+        let row = generated::decode_ledger_row(&case["value"].to_string()).unwrap_or_else(|p| panic!("{id}: {p:?}"));
+        assert_eq!(serde_json::to_value(&row).unwrap(), case["value"], "{id}");
+    }
+}
+
+#[test]
+fn go_types_omit_an_absent_collection_but_keep_an_empty_one() {
+    let text = std::fs::read_to_string(example().join("go/types_gen.go")).unwrap();
+    for line in [
+        "Grades     []string      `json:\"grades,omitzero\"`",
+        "Features map[string]FeatureGate `json:\"features,omitzero\"`",
+        "Input     map[string]any   `json:\"input,omitzero\"`",
+        "Why        *string     `json:\"why,omitempty\"`",
+    ] {
+        assert!(text.contains(line), "go/types_gen.go lacks {line}");
+    }
+    assert!(!text.contains("[]string      `json:\"grades,omitempty\"`"));
+}

@@ -58,6 +58,14 @@ fn nilable(ty: &Ty) -> bool {
     matches!(ty, Ty::Free | Ty::List { .. } | Ty::Map(_))
 }
 
+fn omit(f: &Field) -> &'static str {
+    match (f.required, nilable(&f.ty)) {
+        (true, _) => "",
+        (false, true) => ",omitzero",
+        (false, false) => ",omitempty",
+    }
+}
+
 fn field_type(f: &Field) -> String {
     if (f.required && !f.nullable) || nilable(&f.ty) {
         base(&f.ty)
@@ -150,11 +158,7 @@ fn object(c: &Contract, t: &TypeDef, fields: &[Field], strict: bool) -> GoType {
         .map(|f| Column {
             name: go::pascal(&f.json),
             kind: field_type(f),
-            tag: format!(
-                "json:\"{}{}\"",
-                f.json,
-                if f.required { "" } else { ",omitempty" }
-            ),
+            tag: format!("json:\"{}{}\"", f.json, omit(f)),
         })
         .collect();
     let checks = fields

@@ -1,0 +1,18 @@
+{
+  "contract": "model-socket",
+  "revision": "1.2",
+  "kind": "roundtrip",
+  "note": "Decode value as the named $def, encode it again, and compare: the result must equal value, key for key. A missing list and an empty list are different values: grades missing means not graded yet, grades [] means graded and none passed.",
+  "cases": [
+    {
+      "id": "roundtrip-ledger-grades-missing",
+      "def": "LedgerRow",
+      "value": {"call_id": "01JZVECTOR0000000000000002", "class": "vector.roundtrip", "outcome": "answered", "at": 1}
+    },
+    {
+      "id": "roundtrip-ledger-grades-empty",
+      "def": "LedgerRow",
+      "value": {"call_id": "01JZVECTOR0000000000000003", "class": "vector.roundtrip", "grades": [], "outcome": "answered", "at": 1}
+    }
+  ]
+}

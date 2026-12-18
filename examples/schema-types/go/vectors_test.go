@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"errors"
 	"os"
+	"reflect"
 	"slices"
 	"testing"
 )
@@ -143,5 +144,41 @@ func TestStrictAndLenient(t *testing.T) {
 	}
 	if !DepthHigh.Valid() || Depth("extreme").Valid() {
 		t.Fatal("Depth.Valid")
+	}
+}
+
+func TestRoundtripVectors(t *testing.T) {
+	var file struct {
+		Cases []struct {
+			ID    string          `json:"id"`
+			Def   string          `json:"def"`
+			Value json.RawMessage `json:"value"`
+		} `json:"cases"`
+	}
+	read(t, "roundtrip.json", &file)
+	if len(file.Cases) != 2 {
+		t.Fatalf("roundtrip.json has %d cases, want 2", len(file.Cases))
+	}
+	for _, c := range file.Cases {
+		t.Run(c.ID, func(t *testing.T) {
+			row, err := DecodeLedgerRow(c.Value)
+			if err != nil {
+				t.Fatal(err)
+			}
+			out, err := json.Marshal(row)
+			if err != nil {
+				t.Fatal(err)
+			}
+			var want, got map[string]any
+			if err := json.Unmarshal(c.Value, &want); err != nil {
+				t.Fatal(err)
+			}
+			if err := json.Unmarshal(out, &got); err != nil {
+				t.Fatal(err)
+			}
+			if !reflect.DeepEqual(got, want) {
+				t.Fatalf("round trip gives %s, want %s", out, c.Value)
+			}
+		})
 	}
 }

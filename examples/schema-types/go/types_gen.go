@@ -288,7 +288,7 @@ type Request struct {
 	Task      Task             `json:"task"`
 	CacheKey  *CacheKey        `json:"cache_key,omitempty"`
 	Messages  []Message        `json:"messages"`
-	Tools     []ToolDefinition `json:"tools,omitempty"`
+	Tools     []ToolDefinition `json:"tools,omitzero"`
 	Output    *Output          `json:"output,omitempty"`
 	Route     *Route           `json:"route,omitempty"`
 	Budget    Budget           `json:"budget"`
@@ -377,7 +377,7 @@ func checkTask(raw json.RawMessage, path string) []string {
 
 type CacheKey struct {
 	CanonicalB3 string   `json:"canonical_b3"`
-	Words       []string `json:"words,omitempty"`
+	Words       []string `json:"words,omitzero"`
 	Scope       *string  `json:"scope,omitempty"`
 }
 
@@ -466,7 +466,7 @@ type ContentBlock struct {
 	Text      *string          `json:"text,omitempty"`
 	ID        *string          `json:"id,omitempty"`
 	Name      *string          `json:"name,omitempty"`
-	Input     map[string]any   `json:"input,omitempty"`
+	Input     map[string]any   `json:"input,omitzero"`
 	ToolUseID *string          `json:"tool_use_id,omitempty"`
 	IsError   *bool            `json:"is_error,omitempty"`
 }
@@ -538,7 +538,7 @@ func checkOutputFormat(raw json.RawMessage, path string) []string {
 
 type Output struct {
 	Format OutputFormat   `json:"format"`
-	Schema map[string]any `json:"schema,omitempty"`
+	Schema map[string]any `json:"schema,omitzero"`
 }
 
 func DecodeOutput(data []byte) (Output, error) {
@@ -559,8 +559,8 @@ func checkOutput(raw json.RawMessage, path string) []string {
 }
 
 type Route struct {
-	Grades []string `json:"grades,omitempty"`
-	Ladder []string `json:"ladder,omitempty"`
+	Grades []string `json:"grades,omitzero"`
+	Ladder []string `json:"ladder,omitzero"`
 	Pin    *string  `json:"pin,omitempty"`
 }
 
@@ -653,7 +653,7 @@ func checkTrace(raw json.RawMessage, path string) []string {
 }
 
 type Ext struct {
-	Context  []ContextSlot `json:"context,omitempty"`
+	Context  []ContextSlot `json:"context,omitzero"`
 	Provider *ExtProvider  `json:"provider,omitempty"`
 }
 
@@ -676,7 +676,7 @@ func checkExt(raw json.RawMessage, path string) []string {
 
 type ContextSlot struct {
 	Provider string   `json:"provider"`
-	Refs     []string `json:"refs,omitempty"`
+	Refs     []string `json:"refs,omitzero"`
 	Text     *string  `json:"text,omitempty"`
 }
 
@@ -1094,14 +1094,14 @@ func checkCost(raw json.RawMessage, path string) []string {
 type LedgerRow struct {
 	CallID     string        `json:"call_id"`
 	Class      string        `json:"class"`
-	Grades     []string      `json:"grades,omitempty"`
-	Deprecated []string      `json:"deprecated,omitempty"`
+	Grades     []string      `json:"grades,omitzero"`
+	Deprecated []string      `json:"deprecated,omitzero"`
 	Outcome    Outcome       `json:"outcome"`
 	Refusal    *Refusal      `json:"refusal,omitempty"`
 	Usage      *Usage        `json:"usage,omitempty"`
 	Cost       *Cost         `json:"cost,omitempty"`
 	Provenance *Provenance   `json:"provenance,omitempty"`
-	Context    []ContextSlot `json:"context,omitempty"`
+	Context    []ContextSlot `json:"context,omitzero"`
 	Shadow     *bool         `json:"shadow,omitempty"`
 	Partial    *bool         `json:"partial,omitempty"`
 	At         int64         `json:"at"`
@@ -1192,7 +1192,7 @@ type ModelPresence struct {
 	Enabled  bool                   `json:"enabled"`
 	Probes   ProbeSettings          `json:"probes"`
 	Hosts    []HostPresence         `json:"hosts"`
-	Features map[string]FeatureGate `json:"features,omitempty"`
+	Features map[string]FeatureGate `json:"features,omitzero"`
 }
 
 func DecodeModelPresence(data []byte) (ModelPresence, error) {
@@ -1259,8 +1259,8 @@ type HostPresence struct {
 	Host   ModelHost        `json:"host"`
 	State  PresenceState    `json:"state"`
 	Via    *HostPresenceVia `json:"via,omitempty"`
-	Grades []string         `json:"grades,omitempty"`
-	Models []string         `json:"models,omitempty"`
+	Grades []string         `json:"grades,omitzero"`
+	Models []string         `json:"models,omitzero"`
 	Source *PresenceSource  `json:"source,omitempty"`
 	Budget *PresenceBudget  `json:"budget,omitempty"`
 	Reason *string          `json:"reason,omitempty"`
@@ -1504,7 +1504,7 @@ type FeatureGate struct {
 	Trust     *FeatureGateTrust `json:"trust,omitempty"`
 	WhenOff   *GateValue        `json:"whenOff,omitempty"`
 	WhenBlind *GateValue        `json:"whenBlind,omitempty"`
-	CloseWhen []ModelHost       `json:"closeWhen,omitempty"`
+	CloseWhen []ModelHost       `json:"closeWhen,omitzero"`
 }
 
 func DecodeFeatureGate(data []byte) (FeatureGate, error) {
@@ -1553,7 +1553,7 @@ type PresenceConfig struct {
 	Socket            *SocketProbeConfig     `json:"socket,omitempty"`
 	Claude            *ClaudeProbeConfig     `json:"claude,omitempty"`
 	ClaudeCodeSession *SessionProbeConfig    `json:"claudeCodeSession,omitempty"`
-	Features          map[string]FeatureGate `json:"features,omitempty"`
+	Features          map[string]FeatureGate `json:"features,omitzero"`
 }
 
 func DecodePresenceConfig(data []byte) (PresenceConfig, error) {
@@ -1641,7 +1641,7 @@ type ClaudeProbeConfig struct {
 	KeyFile *string               `json:"keyFile,omitempty"`
 	KeyRef  *string               `json:"keyRef,omitempty"`
 	Via     *ClaudeProbeConfigVia `json:"via,omitempty"`
-	Models  []string              `json:"models,omitempty"`
+	Models  []string              `json:"models,omitzero"`
 }
 
 func DecodeClaudeProbeConfig(data []byte) (ClaudeProbeConfig, error) {
@@ -1706,7 +1706,7 @@ func checkSessionProbeConfig(raw json.RawMessage, path string) []string {
 
 type RoutesFileRoutesListItem struct {
 	Class  *string  `json:"class,omitempty"`
-	Grades []string `json:"grades,omitempty"`
+	Grades []string `json:"grades,omitzero"`
 }
 
 func DecodeRoutesFileRoutesListItem(data []byte) (RoutesFileRoutesListItem, error) {

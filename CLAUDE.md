@@ -264,7 +264,7 @@ Problems: `missing <path>`, `unknown field <path>`, `<path> is one of a, b`, `<p
 Lock: one line `<name> <revision> sha256:<hex of the schema bytes>`; it is rewritten on a schema change (not append-only), so `--check` drifts on any schema byte change.
 Refused (`$defs.<Def>: <keyword> is not supported...`): any keyword outside the table (`anyOf`, `allOf`, `maximum`, `number`, `patternProperties`, ...), a `pattern` beyond `^lit$` / `^(lit|lit.+|lit.*)$`, `oneOf` arms sharing a JSON kind, an inline name that another declaration holds, a `$ref` outside `#/$defs/`, an `x-contract` strict/lenient list that disagrees with a def.
 Templates: `file.go.j2` / `file.rs.j2` / `file.b.j2` (runtime) and `type.j2`. blue bodies are laid out in Rust at blue fmt's 80 columns so `blue check` passes as generated.
-Verify by hand after a change (no go or blue in the nix sandbox): `cd examples/schema-types/go && gofmt -l . && go vet ./... && go test ./...` (request, gate and presence vectors) and `blue check blue/contract.b && blue test blue/contract.b`. The Rust module is compiled and run against the vectors inside `cargo test` (`types_tests.rs`).
+Verify by hand after a change (no go or blue in the nix sandbox): `cd examples/schema-types/go && gofmt -l . && go vet ./... && go test ./...` (request, gate, presence and roundtrip vectors; an optional list, map or free object is `omitzero`, so a missing one and an empty one stay apart) and `blue check blue/contract.b && blue test blue/contract.b`. The Rust module is compiled and run against the vectors inside `cargo test` (`types_tests.rs`).
 
 ## Design Decisions
 

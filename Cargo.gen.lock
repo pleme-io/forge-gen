@@ -1,6 +1,6 @@
 {
   "schema_version": 2,
-  "cargo_lock_sha256": "aa3ebd9139d541b3a1a75c67fa818488b7e2e0a5148a77f5f849f2c1f4b26dce",
+  "cargo_lock_sha256": "613502d53cb27301f456051659b8916847a5e4557fe7a61eea11b784693d4b11",
   "manifest_sha256": {
     "Cargo.toml": "b90c00097cd23b0cabe07da49f39b8496cf54bedd2a5b4fad97b1265cf39b682"
   },
@@ -13,11 +13,11 @@
           "std"
         ]
       },
-      "anstream-1.0.0": {
+      "anstream-1.0.1": {
         "runtime_dependencies": [
           {
             "name": "anstyle",
-            "package_key": "anstyle-1.0.14",
+            "package_key": "anstyle-1.0.15",
             "kind": "normal",
             "features": [],
             "uses_default_features": true,
@@ -27,7 +27,7 @@
           },
           {
             "name": "anstyle_parse",
-            "package_key": "anstyle-parse-1.0.0",
+            "package_key": "anstyle-parse-1.0.1",
             "kind": "normal",
             "features": [],
             "uses_default_features": true,
@@ -37,7 +37,7 @@
           },
           {
             "name": "anstyle_query",
-            "package_key": "anstyle-query-1.1.5",
+            "package_key": "anstyle-query-1.1.6",
             "kind": "normal",
             "features": [],
             "uses_default_features": true,
@@ -47,7 +47,7 @@
           },
           {
             "name": "colorchoice",
-            "package_key": "colorchoice-1.0.5",
+            "package_key": "colorchoice-1.0.6",
             "kind": "normal",
             "features": [],
             "uses_default_features": true,
@@ -83,7 +83,7 @@
           "wincon"
         ]
       },
-      "anstyle-1.0.14": {
+      "anstyle-1.0.15": {
         "runtime_dependencies": [],
         "build_dependencies": [],
         "features": [
@@ -91,7 +91,7 @@
           "std"
         ]
       },
-      "anstyle-parse-1.0.0": {
+      "anstyle-parse-1.0.1": {
         "runtime_dependencies": [
           {
             "name": "utf8parse",
@@ -110,12 +110,12 @@
           "utf8"
         ]
       },
-      "anstyle-query-1.1.5": {
+      "anstyle-query-1.1.6": {
         "runtime_dependencies": [],
         "build_dependencies": [],
         "features": []
       },
-      "anyhow-1.0.104": {
+      "anyhow-1.0.105": {
         "runtime_dependencies": [],
         "build_dependencies": [],
         "features": [
@@ -123,7 +123,7 @@
           "std"
         ]
       },
-      "bitflags-2.13.1": {
+      "bitflags-2.13.2": {
         "runtime_dependencies": [],
         "build_dependencies": [],
         "features": [
@@ -146,7 +146,7 @@
         "build_dependencies": [],
         "features": []
       },
-      "bytes-1.12.1": {
+      "bytes-1.12.2": {
         "runtime_dependencies": [],
         "build_dependencies": [],
         "features": [
@@ -154,16 +154,16 @@
           "std"
         ]
       },
-      "cfg-if-1.0.4": {
+      "cfg-if-1.0.5": {
         "runtime_dependencies": [],
         "build_dependencies": [],
         "features": []
       },
-      "clap-4.6.6": {
+      "clap-4.6.10": {
         "runtime_dependencies": [
           {
             "name": "clap_builder",
-            "package_key": "clap_builder-4.6.6",
+            "package_key": "clap_builder-4.6.10",
             "kind": "normal",
             "features": [],
             "uses_default_features": false,
@@ -173,7 +173,7 @@
           },
           {
             "name": "clap_derive",
-            "package_key": "clap_derive-4.6.4",
+            "package_key": "clap_derive-4.6.9",
             "kind": "normal",
             "features": [],
             "uses_default_features": true,
@@ -194,11 +194,11 @@
           "usage"
         ]
       },
-      "clap_builder-4.6.6": {
+      "clap_builder-4.6.10": {
         "runtime_dependencies": [
           {
             "name": "anstream",
-            "package_key": "anstream-1.0.0",
+            "package_key": "anstream-1.0.1",
             "kind": "normal",
             "features": [],
             "uses_default_features": true,
@@ -208,7 +208,7 @@
           },
           {
             "name": "anstyle",
-            "package_key": "anstyle-1.0.14",
+            "package_key": "anstyle-1.0.15",
             "kind": "normal",
             "features": [],
             "uses_default_features": true,
@@ -218,7 +218,7 @@
           },
           {
             "name": "clap_lex",
-            "package_key": "clap_lex-1.1.0",
+            "package_key": "clap_lex-1.1.2",
             "kind": "normal",
             "features": [],
             "uses_default_features": true,
@@ -247,7 +247,7 @@
           "usage"
         ]
       },
-      "clap_derive-4.6.4": {
+      "clap_derive-4.6.9": {
         "runtime_dependencies": [
           {
             "name": "heck",
@@ -281,7 +281,7 @@
           },
           {
             "name": "syn",
-            "package_key": "syn-3.0.3",
+            "package_key": "syn-3.0.10",
             "kind": "normal",
             "features": [
               "full"
@@ -297,12 +297,12 @@
           "default"
         ]
       },
-      "clap_lex-1.1.0": {
+      "clap_lex-1.1.2": {
         "runtime_dependencies": [],
         "build_dependencies": [],
         "features": []
       },
-      "colorchoice-1.0.5": {
+      "colorchoice-1.0.6": {
         "runtime_dependencies": [],
         "build_dependencies": [],
         "features": []
@@ -374,7 +374,7 @@
           "std"
         ]
       },
-      "either-1.17.0": {
+      "either-1.19.0": {
         "runtime_dependencies": [],
         "build_dependencies": [],
         "features": [
@@ -387,16 +387,16 @@
         "build_dependencies": [],
         "features": []
       },
-      "equivalent-1.0.2": {
+      "equivalent-1.0.3": {
         "runtime_dependencies": [],
         "build_dependencies": [],
         "features": []
       },
-      "errno-0.3.14": {
+      "errno-0.3.15": {
         "runtime_dependencies": [
           {
             "name": "libc",
-            "package_key": "libc-0.2.189",
+            "package_key": "libc-0.2.192",
             "kind": "normal",
             "features": [],
             "uses_default_features": false,
@@ -406,7 +406,7 @@
           },
           {
             "name": "libc",
-            "package_key": "libc-0.2.189",
+            "package_key": "libc-0.2.192",
             "kind": "normal",
             "features": [],
             "uses_default_features": false,
@@ -416,7 +416,7 @@
           },
           {
             "name": "libc",
-            "package_key": "libc-0.2.189",
+            "package_key": "libc-0.2.192",
             "kind": "normal",
             "features": [],
             "uses_default_features": false,
@@ -435,7 +435,7 @@
         "runtime_dependencies": [
           {
             "name": "anyhow",
-            "package_key": "anyhow-1.0.104",
+            "package_key": "anyhow-1.0.105",
             "kind": "normal",
             "features": [],
             "uses_default_features": true,
@@ -445,7 +445,7 @@
           },
           {
             "name": "clap",
-            "package_key": "clap-4.6.6",
+            "package_key": "clap-4.6.10",
             "kind": "normal",
             "features": [
               "derive"
@@ -489,7 +489,7 @@
           },
           {
             "name": "serde",
-            "package_key": "serde-1.0.229",
+            "package_key": "serde-1.0.230",
             "kind": "normal",
             "features": [
               "derive"
@@ -501,7 +501,7 @@
           },
           {
             "name": "serde_json",
-            "package_key": "serde_json-1.0.151",
+            "package_key": "serde_json-1.0.157",
             "kind": "normal",
             "features": [],
             "uses_default_features": true,
@@ -531,7 +531,7 @@
           },
           {
             "name": "thiserror",
-            "package_key": "thiserror-2.0.20",
+            "package_key": "thiserror-2.0.21",
             "kind": "normal",
             "features": [],
             "uses_default_features": true,
@@ -541,7 +541,7 @@
           },
           {
             "name": "tokio",
-            "package_key": "tokio-1.53.1",
+            "package_key": "tokio-1.55.0",
             "kind": "normal",
             "features": [
               "macros",
@@ -565,7 +565,7 @@
           },
           {
             "name": "tracing",
-            "package_key": "tracing-0.1.44",
+            "package_key": "tracing-0.1.45",
             "kind": "normal",
             "features": [],
             "uses_default_features": true,
@@ -575,7 +575,7 @@
           },
           {
             "name": "tracing_subscriber",
-            "package_key": "tracing-subscriber-0.3.23",
+            "package_key": "tracing-subscriber-0.3.24",
             "kind": "normal",
             "features": [
               "env-filter",
@@ -634,7 +634,7 @@
         "build_dependencies": [],
         "features": []
       },
-      "hashbrown-0.17.1": {
+      "hashbrown-0.17.2": {
         "runtime_dependencies": [],
         "build_dependencies": [],
         "features": []
@@ -644,11 +644,11 @@
         "build_dependencies": [],
         "features": []
       },
-      "indexmap-2.14.0": {
+      "indexmap-2.15.0": {
         "runtime_dependencies": [
           {
             "name": "equivalent",
-            "package_key": "equivalent-1.0.2",
+            "package_key": "equivalent-1.0.3",
             "kind": "normal",
             "features": [],
             "uses_default_features": false,
@@ -658,7 +658,7 @@
           },
           {
             "name": "hashbrown",
-            "package_key": "hashbrown-0.17.1",
+            "package_key": "hashbrown-0.17.2",
             "kind": "normal",
             "features": [],
             "uses_default_features": false,
@@ -680,17 +680,17 @@
           "default"
         ]
       },
-      "itoa-1.0.18": {
+      "itoa-1.0.19": {
         "runtime_dependencies": [],
         "build_dependencies": [],
         "features": []
       },
-      "lazy_static-1.5.0": {
+      "lazy_static-1.5.1": {
         "runtime_dependencies": [],
         "build_dependencies": [],
         "features": []
       },
-      "libc-0.2.189": {
+      "libc-0.2.192": {
         "runtime_dependencies": [],
         "build_dependencies": [],
         "features": [
@@ -698,10 +698,11 @@
           "std"
         ]
       },
-      "log-0.4.33": {
+      "log-0.4.35": {
         "runtime_dependencies": [],
         "build_dependencies": [],
         "features": [
+          "alloc",
           "std"
         ]
       },
@@ -709,7 +710,7 @@
         "runtime_dependencies": [
           {
             "name": "regex_automata",
-            "package_key": "regex-automata-0.4.18",
+            "package_key": "regex-automata-0.4.19",
             "kind": "normal",
             "features": [
               "dfa-build",
@@ -725,7 +726,7 @@
         "build_dependencies": [],
         "features": []
       },
-      "memchr-2.8.3": {
+      "memchr-2.8.4": {
         "runtime_dependencies": [],
         "build_dependencies": [],
         "features": [
@@ -752,7 +753,7 @@
           },
           {
             "name": "serde",
-            "package_key": "serde-1.0.229",
+            "package_key": "serde-1.0.230",
             "kind": "normal",
             "features": [],
             "uses_default_features": true,
@@ -775,11 +776,11 @@
           "std_collections"
         ]
       },
-      "mio-1.2.2": {
+      "mio-1.2.6": {
         "runtime_dependencies": [
           {
             "name": "libc",
-            "package_key": "libc-0.2.189",
+            "package_key": "libc-0.2.192",
             "kind": "normal",
             "features": [],
             "uses_default_features": true,
@@ -813,7 +814,7 @@
           "std"
         ]
       },
-      "pin-project-lite-0.2.17": {
+      "pin-project-lite-0.2.19": {
         "runtime_dependencies": [],
         "build_dependencies": [],
         "features": []
@@ -822,7 +823,7 @@
         "runtime_dependencies": [
           {
             "name": "unicode_ident",
-            "package_key": "unicode-ident-1.0.24",
+            "package_key": "unicode-ident-1.0.27",
             "kind": "normal",
             "features": [],
             "uses_default_features": true,
@@ -856,11 +857,11 @@
           "proc-macro"
         ]
       },
-      "regex-automata-0.4.18": {
+      "regex-automata-0.4.19": {
         "runtime_dependencies": [
           {
             "name": "regex_syntax",
-            "package_key": "regex-syntax-0.8.11",
+            "package_key": "regex-syntax-0.8.12",
             "kind": "normal",
             "features": [],
             "uses_default_features": false,
@@ -879,7 +880,7 @@
           "syntax"
         ]
       },
-      "regex-syntax-0.8.11": {
+      "regex-syntax-0.8.12": {
         "runtime_dependencies": [],
         "build_dependencies": [],
         "features": [
@@ -891,11 +892,11 @@
         "build_dependencies": [],
         "features": []
       },
-      "serde-1.0.229": {
+      "serde-1.0.230": {
         "runtime_dependencies": [
           {
             "name": "serde_core",
-            "package_key": "serde_core-1.0.229",
+            "package_key": "serde_core-1.0.230",
             "kind": "normal",
             "features": [
               "result"
@@ -907,7 +908,7 @@
           },
           {
             "name": "serde_derive",
-            "package_key": "serde_derive-1.0.229",
+            "package_key": "serde_derive-1.0.230",
             "kind": "normal",
             "features": [],
             "uses_default_features": true,
@@ -924,7 +925,7 @@
           "std"
         ]
       },
-      "serde_core-1.0.229": {
+      "serde_core-1.0.230": {
         "runtime_dependencies": [],
         "build_dependencies": [],
         "features": [
@@ -932,7 +933,7 @@
           "std"
         ]
       },
-      "serde_derive-1.0.229": {
+      "serde_derive-1.0.230": {
         "runtime_dependencies": [
           {
             "name": "proc_macro2",
@@ -960,7 +961,7 @@
           },
           {
             "name": "syn",
-            "package_key": "syn-3.0.3",
+            "package_key": "syn-3.0.10",
             "kind": "normal",
             "features": [
               "clone-impls",
@@ -980,11 +981,11 @@
           "default"
         ]
       },
-      "serde_json-1.0.151": {
+      "serde_json-1.0.157": {
         "runtime_dependencies": [
           {
             "name": "itoa",
-            "package_key": "itoa-1.0.18",
+            "package_key": "itoa-1.0.19",
             "kind": "normal",
             "features": [],
             "uses_default_features": true,
@@ -994,7 +995,7 @@
           },
           {
             "name": "memchr",
-            "package_key": "memchr-2.8.3",
+            "package_key": "memchr-2.8.4",
             "kind": "normal",
             "features": [],
             "uses_default_features": false,
@@ -1004,7 +1005,7 @@
           },
           {
             "name": "serde_core",
-            "package_key": "serde_core-1.0.229",
+            "package_key": "serde_core-1.0.230",
             "kind": "normal",
             "features": [],
             "uses_default_features": false,
@@ -1033,7 +1034,7 @@
         "runtime_dependencies": [
           {
             "name": "serde",
-            "package_key": "serde-1.0.229",
+            "package_key": "serde-1.0.230",
             "kind": "normal",
             "features": [],
             "uses_default_features": true,
@@ -1051,7 +1052,7 @@
         "runtime_dependencies": [
           {
             "name": "indexmap",
-            "package_key": "indexmap-2.14.0",
+            "package_key": "indexmap-2.15.0",
             "kind": "normal",
             "features": [],
             "uses_default_features": true,
@@ -1061,7 +1062,7 @@
           },
           {
             "name": "itoa",
-            "package_key": "itoa-1.0.18",
+            "package_key": "itoa-1.0.19",
             "kind": "normal",
             "features": [],
             "uses_default_features": true,
@@ -1081,7 +1082,7 @@
           },
           {
             "name": "serde",
-            "package_key": "serde-1.0.229",
+            "package_key": "serde-1.0.230",
             "kind": "normal",
             "features": [],
             "uses_default_features": true,
@@ -1107,7 +1108,7 @@
         "runtime_dependencies": [
           {
             "name": "cfg_if",
-            "package_key": "cfg-if-1.0.4",
+            "package_key": "cfg-if-1.0.5",
             "kind": "normal",
             "features": [],
             "uses_default_features": true,
@@ -1146,7 +1147,7 @@
         "runtime_dependencies": [
           {
             "name": "lazy_static",
-            "package_key": "lazy_static-1.5.0",
+            "package_key": "lazy_static-1.5.1",
             "kind": "normal",
             "features": [],
             "uses_default_features": true,
@@ -1158,11 +1159,11 @@
         "build_dependencies": [],
         "features": []
       },
-      "signal-hook-registry-1.4.8": {
+      "signal-hook-registry-1.4.9": {
         "runtime_dependencies": [
           {
             "name": "errno",
-            "package_key": "errno-0.3.14",
+            "package_key": "errno-0.3.15",
             "kind": "normal",
             "features": [],
             "uses_default_features": true,
@@ -1172,7 +1173,7 @@
           },
           {
             "name": "libc",
-            "package_key": "libc-0.2.189",
+            "package_key": "libc-0.2.192",
             "kind": "normal",
             "features": [],
             "uses_default_features": true,
@@ -1184,7 +1185,7 @@
         "build_dependencies": [],
         "features": []
       },
-      "smallvec-1.15.2": {
+      "smallvec-1.16.7": {
         "runtime_dependencies": [],
         "build_dependencies": [],
         "features": []
@@ -1194,7 +1195,7 @@
         "build_dependencies": [],
         "features": []
       },
-      "syn-2.0.119": {
+      "syn-3.0.10": {
         "runtime_dependencies": [
           {
             "name": "proc_macro2",
@@ -1218,51 +1219,7 @@
           },
           {
             "name": "unicode_ident",
-            "package_key": "unicode-ident-1.0.24",
-            "kind": "normal",
-            "features": [],
-            "uses_default_features": true,
-            "optional": false,
-            "target": null,
-            "tree": "target"
-          }
-        ],
-        "build_dependencies": [],
-        "features": [
-          "clone-impls",
-          "extra-traits",
-          "full",
-          "parsing",
-          "printing",
-          "proc-macro",
-          "visit-mut"
-        ]
-      },
-      "syn-3.0.3": {
-        "runtime_dependencies": [
-          {
-            "name": "proc_macro2",
-            "package_key": "proc-macro2-1.0.107",
-            "kind": "normal",
-            "features": [],
-            "uses_default_features": false,
-            "optional": false,
-            "target": null,
-            "tree": "target"
-          },
-          {
-            "name": "quote",
-            "package_key": "quote-1.0.47",
-            "kind": "normal",
-            "features": [],
-            "uses_default_features": false,
-            "optional": true,
-            "target": null,
-            "tree": "target"
-          },
-          {
-            "name": "unicode_ident",
-            "package_key": "unicode-ident-1.0.24",
+            "package_key": "unicode-ident-1.0.27",
             "kind": "normal",
             "features": [],
             "uses_default_features": true,
@@ -1276,17 +1233,19 @@
           "clone-impls",
           "default",
           "derive",
+          "extra-traits",
           "full",
           "parsing",
           "printing",
-          "proc-macro"
+          "proc-macro",
+          "visit-mut"
         ]
       },
-      "thiserror-2.0.20": {
+      "thiserror-2.0.21": {
         "runtime_dependencies": [
           {
             "name": "thiserror_impl",
-            "package_key": "thiserror-impl-2.0.20",
+            "package_key": "thiserror-impl-2.0.21",
             "kind": "normal",
             "features": [],
             "uses_default_features": true,
@@ -1301,7 +1260,7 @@
           "std"
         ]
       },
-      "thiserror-impl-2.0.20": {
+      "thiserror-impl-2.0.21": {
         "runtime_dependencies": [
           {
             "name": "proc_macro2",
@@ -1325,7 +1284,7 @@
           },
           {
             "name": "syn",
-            "package_key": "syn-3.0.3",
+            "package_key": "syn-3.0.10",
             "kind": "normal",
             "features": [],
             "uses_default_features": true,
@@ -1341,7 +1300,7 @@
         "runtime_dependencies": [
           {
             "name": "cfg_if",
-            "package_key": "cfg-if-1.0.4",
+            "package_key": "cfg-if-1.0.5",
             "kind": "normal",
             "features": [],
             "uses_default_features": true,
@@ -1353,11 +1312,11 @@
         "build_dependencies": [],
         "features": []
       },
-      "tokio-1.53.1": {
+      "tokio-1.55.0": {
         "runtime_dependencies": [
           {
             "name": "bytes",
-            "package_key": "bytes-1.12.1",
+            "package_key": "bytes-1.12.2",
             "kind": "normal",
             "features": [],
             "uses_default_features": true,
@@ -1367,7 +1326,7 @@
           },
           {
             "name": "libc",
-            "package_key": "libc-0.2.189",
+            "package_key": "libc-0.2.192",
             "kind": "normal",
             "features": [],
             "uses_default_features": true,
@@ -1377,7 +1336,7 @@
           },
           {
             "name": "libc",
-            "package_key": "libc-0.2.189",
+            "package_key": "libc-0.2.192",
             "kind": "normal",
             "features": [],
             "uses_default_features": true,
@@ -1387,7 +1346,7 @@
           },
           {
             "name": "libc",
-            "package_key": "libc-0.2.189",
+            "package_key": "libc-0.2.192",
             "kind": "normal",
             "features": [],
             "uses_default_features": true,
@@ -1397,7 +1356,7 @@
           },
           {
             "name": "mio",
-            "package_key": "mio-1.2.2",
+            "package_key": "mio-1.2.6",
             "kind": "normal",
             "features": [],
             "uses_default_features": false,
@@ -1407,7 +1366,7 @@
           },
           {
             "name": "mio",
-            "package_key": "mio-1.2.2",
+            "package_key": "mio-1.2.6",
             "kind": "normal",
             "features": [
               "os-ext",
@@ -1420,7 +1379,7 @@
           },
           {
             "name": "pin_project_lite",
-            "package_key": "pin-project-lite-0.2.17",
+            "package_key": "pin-project-lite-0.2.19",
             "kind": "normal",
             "features": [],
             "uses_default_features": true,
@@ -1430,7 +1389,7 @@
           },
           {
             "name": "signal_hook_registry",
-            "package_key": "signal-hook-registry-1.4.8",
+            "package_key": "signal-hook-registry-1.4.9",
             "kind": "normal",
             "features": [],
             "uses_default_features": true,
@@ -1460,8 +1419,7 @@
           "rt",
           "rt-multi-thread",
           "signal-hook-registry",
-          "tokio-macros",
-          "windows-sys"
+          "tokio-macros"
         ]
       },
       "tokio-macros-2.7.2": {
@@ -1488,7 +1446,7 @@
           },
           {
             "name": "syn",
-            "package_key": "syn-3.0.3",
+            "package_key": "syn-3.0.10",
             "kind": "normal",
             "features": [
               "full"
@@ -1506,7 +1464,7 @@
         "runtime_dependencies": [
           {
             "name": "serde",
-            "package_key": "serde-1.0.229",
+            "package_key": "serde-1.0.230",
             "kind": "normal",
             "features": [],
             "uses_default_features": true,
@@ -1562,7 +1520,7 @@
         "runtime_dependencies": [
           {
             "name": "serde",
-            "package_key": "serde-1.0.229",
+            "package_key": "serde-1.0.230",
             "kind": "normal",
             "features": [],
             "uses_default_features": true,
@@ -1580,7 +1538,7 @@
         "runtime_dependencies": [
           {
             "name": "indexmap",
-            "package_key": "indexmap-2.14.0",
+            "package_key": "indexmap-2.15.0",
             "kind": "normal",
             "features": [
               "std"
@@ -1592,7 +1550,7 @@
           },
           {
             "name": "serde",
-            "package_key": "serde-1.0.229",
+            "package_key": "serde-1.0.230",
             "kind": "normal",
             "features": [],
             "uses_default_features": true,
@@ -1659,11 +1617,11 @@
           "std"
         ]
       },
-      "tracing-0.1.44": {
+      "tracing-0.1.45": {
         "runtime_dependencies": [
           {
             "name": "pin_project_lite",
-            "package_key": "pin-project-lite-0.2.17",
+            "package_key": "pin-project-lite-0.2.19",
             "kind": "normal",
             "features": [],
             "uses_default_features": true,
@@ -1673,7 +1631,7 @@
           },
           {
             "name": "tracing_attributes",
-            "package_key": "tracing-attributes-0.1.31",
+            "package_key": "tracing-attributes-0.1.32",
             "kind": "normal",
             "features": [],
             "uses_default_features": true,
@@ -1683,7 +1641,7 @@
           },
           {
             "name": "tracing_core",
-            "package_key": "tracing-core-0.1.36",
+            "package_key": "tracing-core-0.1.37",
             "kind": "normal",
             "features": [],
             "uses_default_features": false,
@@ -1700,7 +1658,7 @@
           "tracing-attributes"
         ]
       },
-      "tracing-attributes-0.1.31": {
+      "tracing-attributes-0.1.32": {
         "runtime_dependencies": [
           {
             "name": "proc_macro2",
@@ -1724,7 +1682,7 @@
           },
           {
             "name": "syn",
-            "package_key": "syn-2.0.119",
+            "package_key": "syn-3.0.10",
             "kind": "normal",
             "features": [
               "clone-impls",
@@ -1744,23 +1702,11 @@
         "build_dependencies": [],
         "features": []
       },
-      "tracing-core-0.1.36": {
-        "runtime_dependencies": [
-          {
-            "name": "once_cell",
-            "package_key": "once_cell-1.21.4",
-            "kind": "normal",
-            "features": [],
-            "uses_default_features": true,
-            "optional": true,
-            "target": null,
-            "tree": "target"
-          }
-        ],
+      "tracing-core-0.1.37": {
+        "runtime_dependencies": [],
         "build_dependencies": [],
         "features": [
           "default",
-          "once_cell",
           "std"
         ]
       },
@@ -1768,7 +1714,7 @@
         "runtime_dependencies": [
           {
             "name": "log",
-            "package_key": "log-0.4.33",
+            "package_key": "log-0.4.35",
             "kind": "normal",
             "features": [],
             "uses_default_features": true,
@@ -1788,7 +1734,7 @@
           },
           {
             "name": "tracing_core",
-            "package_key": "tracing-core-0.1.36",
+            "package_key": "tracing-core-0.1.37",
             "kind": "normal",
             "features": [],
             "uses_default_features": true,
@@ -1803,11 +1749,11 @@
           "std"
         ]
       },
-      "tracing-serde-0.2.0": {
+      "tracing-serde-0.2.1": {
         "runtime_dependencies": [
           {
             "name": "serde",
-            "package_key": "serde-1.0.229",
+            "package_key": "serde-1.0.230",
             "kind": "normal",
             "features": [],
             "uses_default_features": true,
@@ -1817,7 +1763,7 @@
           },
           {
             "name": "tracing_core",
-            "package_key": "tracing-core-0.1.36",
+            "package_key": "tracing-core-0.1.37",
             "kind": "normal",
             "features": [],
             "uses_default_features": true,
@@ -1829,7 +1775,7 @@
         "build_dependencies": [],
         "features": []
       },
-      "tracing-subscriber-0.3.23": {
+      "tracing-subscriber-0.3.24": {
         "runtime_dependencies": [
           {
             "name": "matchers",
@@ -1863,7 +1809,7 @@
           },
           {
             "name": "regex_automata",
-            "package_key": "regex-automata-0.4.18",
+            "package_key": "regex-automata-0.4.19",
             "kind": "normal",
             "features": [
               "std"
@@ -1875,7 +1821,7 @@
           },
           {
             "name": "serde",
-            "package_key": "serde-1.0.229",
+            "package_key": "serde-1.0.230",
             "kind": "normal",
             "features": [],
             "uses_default_features": true,
@@ -1885,7 +1831,7 @@
           },
           {
             "name": "serde_json",
-            "package_key": "serde_json-1.0.151",
+            "package_key": "serde_json-1.0.157",
             "kind": "normal",
             "features": [],
             "uses_default_features": true,
@@ -1905,7 +1851,7 @@
           },
           {
             "name": "smallvec",
-            "package_key": "smallvec-1.15.2",
+            "package_key": "smallvec-1.16.7",
             "kind": "normal",
             "features": [],
             "uses_default_features": true,
@@ -1925,7 +1871,7 @@
           },
           {
             "name": "tracing",
-            "package_key": "tracing-0.1.44",
+            "package_key": "tracing-0.1.45",
             "kind": "normal",
             "features": [],
             "uses_default_features": false,
@@ -1935,7 +1881,7 @@
           },
           {
             "name": "tracing_core",
-            "package_key": "tracing-core-0.1.36",
+            "package_key": "tracing-core-0.1.37",
             "kind": "normal",
             "features": [],
             "uses_default_features": false,
@@ -1958,7 +1904,7 @@
           },
           {
             "name": "tracing_serde",
-            "package_key": "tracing-serde-0.2.0",
+            "package_key": "tracing-serde-0.2.1",
             "kind": "normal",
             "features": [],
             "uses_default_features": true,
@@ -1995,7 +1941,7 @@
         "build_dependencies": [],
         "features": []
       },
-      "unicode-ident-1.0.24": {
+      "unicode-ident-1.0.27": {
         "runtime_dependencies": [],
         "build_dependencies": [],
         "features": []
@@ -2021,7 +1967,7 @@
         "runtime_dependencies": [
           {
             "name": "either",
-            "package_key": "either-1.17.0",
+            "package_key": "either-1.19.0",
             "kind": "normal",
             "features": [],
             "uses_default_features": true,
@@ -2041,7 +1987,7 @@
           },
           {
             "name": "rustix",
-            "package_key": "rustix-1.1.4",
+            "package_key": "rustix-1.1.6",
             "kind": "normal",
             "features": [
               "fs",
@@ -2078,7 +2024,7 @@
             "runtime_dependencies": [
               {
                 "name": "libc",
-                "package_key": "libc-0.2.189",
+                "package_key": "libc-0.2.192",
                 "kind": "normal",
                 "features": [],
                 "uses_default_features": false,
@@ -2088,7 +2034,7 @@
               },
               {
                 "name": "libc",
-                "package_key": "libc-0.2.189",
+                "package_key": "libc-0.2.192",
                 "kind": "normal",
                 "features": [],
                 "uses_default_features": false,
@@ -2098,7 +2044,7 @@
               },
               {
                 "name": "libc",
-                "package_key": "libc-0.2.189",
+                "package_key": "libc-0.2.192",
                 "kind": "normal",
                 "features": [],
                 "uses_default_features": false,
@@ -2108,7 +2054,7 @@
               },
               {
                 "name": "libc",
-                "package_key": "libc-0.2.189",
+                "package_key": "libc-0.2.192",
                 "kind": "normal",
                 "features": [],
                 "uses_default_features": false,
@@ -2120,11 +2066,11 @@
             "build_dependencies": [],
             "features": []
           },
-          "rustix-1.1.4": {
+          "rustix-1.1.6": {
             "runtime_dependencies": [
               {
                 "name": "bitflags",
-                "package_key": "bitflags-2.13.1",
+                "package_key": "bitflags-2.13.2",
                 "kind": "normal",
                 "features": [],
                 "uses_default_features": false,
@@ -2134,7 +2080,7 @@
               },
               {
                 "name": "libc_errno",
-                "package_key": "errno-0.3.14",
+                "package_key": "errno-0.3.15",
                 "kind": "normal",
                 "features": [],
                 "uses_default_features": false,
@@ -2144,7 +2090,7 @@
               },
               {
                 "name": "libc_errno",
-                "package_key": "errno-0.3.14",
+                "package_key": "errno-0.3.15",
                 "kind": "normal",
                 "features": [],
                 "uses_default_features": false,
@@ -2154,7 +2100,7 @@
               },
               {
                 "name": "libc_errno",
-                "package_key": "errno-0.3.14",
+                "package_key": "errno-0.3.15",
                 "kind": "normal",
                 "features": [],
                 "uses_default_features": false,
@@ -2164,7 +2110,7 @@
               },
               {
                 "name": "libc",
-                "package_key": "libc-0.2.189",
+                "package_key": "libc-0.2.192",
                 "kind": "normal",
                 "features": [],
                 "uses_default_features": false,
@@ -2174,7 +2120,7 @@
               },
               {
                 "name": "libc",
-                "package_key": "libc-0.2.189",
+                "package_key": "libc-0.2.192",
                 "kind": "normal",
                 "features": [],
                 "uses_default_features": false,
@@ -2198,7 +2144,7 @@
             "runtime_dependencies": [
               {
                 "name": "libc",
-                "package_key": "libc-0.2.189",
+                "package_key": "libc-0.2.192",
                 "kind": "normal",
                 "features": [],
                 "uses_default_features": false,
@@ -2208,7 +2154,7 @@
               },
               {
                 "name": "libc",
-                "package_key": "libc-0.2.189",
+                "package_key": "libc-0.2.192",
                 "kind": "normal",
                 "features": [],
                 "uses_default_features": false,
@@ -2218,7 +2164,7 @@
               },
               {
                 "name": "libc",
-                "package_key": "libc-0.2.189",
+                "package_key": "libc-0.2.192",
                 "kind": "normal",
                 "features": [],
                 "uses_default_features": false,
@@ -2228,7 +2174,7 @@
               },
               {
                 "name": "libc",
-                "package_key": "libc-0.2.189",
+                "package_key": "libc-0.2.192",
                 "kind": "normal",
                 "features": [],
                 "uses_default_features": false,
@@ -2252,11 +2198,11 @@
               "no_std"
             ]
           },
-          "rustix-1.1.4": {
+          "rustix-1.1.6": {
             "runtime_dependencies": [
               {
                 "name": "bitflags",
-                "package_key": "bitflags-2.13.1",
+                "package_key": "bitflags-2.13.2",
                 "kind": "normal",
                 "features": [],
                 "uses_default_features": false,
@@ -2266,7 +2212,7 @@
               },
               {
                 "name": "libc_errno",
-                "package_key": "errno-0.3.14",
+                "package_key": "errno-0.3.15",
                 "kind": "normal",
                 "features": [],
                 "uses_default_features": false,
@@ -2276,7 +2222,7 @@
               },
               {
                 "name": "libc_errno",
-                "package_key": "errno-0.3.14",
+                "package_key": "errno-0.3.15",
                 "kind": "normal",
                 "features": [],
                 "uses_default_features": false,
@@ -2286,7 +2232,7 @@
               },
               {
                 "name": "libc_errno",
-                "package_key": "errno-0.3.14",
+                "package_key": "errno-0.3.15",
                 "kind": "normal",
                 "features": [],
                 "uses_default_features": false,
@@ -2296,7 +2242,7 @@
               },
               {
                 "name": "libc",
-                "package_key": "libc-0.2.189",
+                "package_key": "libc-0.2.192",
                 "kind": "normal",
                 "features": [],
                 "uses_default_features": false,
@@ -2306,7 +2252,7 @@
               },
               {
                 "name": "libc",
-                "package_key": "libc-0.2.189",
+                "package_key": "libc-0.2.192",
                 "kind": "normal",
                 "features": [],
                 "uses_default_features": false,
@@ -2361,7 +2307,7 @@
             "runtime_dependencies": [
               {
                 "name": "libc",
-                "package_key": "libc-0.2.189",
+                "package_key": "libc-0.2.192",
                 "kind": "normal",
                 "features": [],
                 "uses_default_features": false,
@@ -2371,7 +2317,7 @@
               },
               {
                 "name": "libc",
-                "package_key": "libc-0.2.189",
+                "package_key": "libc-0.2.192",
                 "kind": "normal",
                 "features": [],
                 "uses_default_features": false,
@@ -2381,7 +2327,7 @@
               },
               {
                 "name": "libc",
-                "package_key": "libc-0.2.189",
+                "package_key": "libc-0.2.192",
                 "kind": "normal",
                 "features": [],
                 "uses_default_features": false,
@@ -2391,7 +2337,7 @@
               },
               {
                 "name": "libc",
-                "package_key": "libc-0.2.189",
+                "package_key": "libc-0.2.192",
                 "kind": "normal",
                 "features": [],
                 "uses_default_features": false,
@@ -2415,11 +2361,11 @@
               "no_std"
             ]
           },
-          "rustix-1.1.4": {
+          "rustix-1.1.6": {
             "runtime_dependencies": [
               {
                 "name": "bitflags",
-                "package_key": "bitflags-2.13.1",
+                "package_key": "bitflags-2.13.2",
                 "kind": "normal",
                 "features": [],
                 "uses_default_features": false,
@@ -2429,7 +2375,7 @@
               },
               {
                 "name": "libc_errno",
-                "package_key": "errno-0.3.14",
+                "package_key": "errno-0.3.15",
                 "kind": "normal",
                 "features": [],
                 "uses_default_features": false,
@@ -2439,7 +2385,7 @@
               },
               {
                 "name": "libc_errno",
-                "package_key": "errno-0.3.14",
+                "package_key": "errno-0.3.15",
                 "kind": "normal",
                 "features": [],
                 "uses_default_features": false,
@@ -2449,7 +2395,7 @@
               },
               {
                 "name": "libc_errno",
-                "package_key": "errno-0.3.14",
+                "package_key": "errno-0.3.15",
                 "kind": "normal",
                 "features": [],
                 "uses_default_features": false,
@@ -2459,7 +2405,7 @@
               },
               {
                 "name": "libc",
-                "package_key": "libc-0.2.189",
+                "package_key": "libc-0.2.192",
                 "kind": "normal",
                 "features": [],
                 "uses_default_features": false,
@@ -2469,7 +2415,7 @@
               },
               {
                 "name": "libc",
-                "package_key": "libc-0.2.189",
+                "package_key": "libc-0.2.192",
                 "kind": "normal",
                 "features": [],
                 "uses_default_features": false,
@@ -2525,11 +2471,11 @@
             "build_dependencies": [],
             "features": []
           },
-          "rustix-1.1.4": {
+          "rustix-1.1.6": {
             "runtime_dependencies": [
               {
                 "name": "bitflags",
-                "package_key": "bitflags-2.13.1",
+                "package_key": "bitflags-2.13.2",
                 "kind": "normal",
                 "features": [],
                 "uses_default_features": false,
@@ -2539,7 +2485,7 @@
               },
               {
                 "name": "libc_errno",
-                "package_key": "errno-0.3.14",
+                "package_key": "errno-0.3.15",
                 "kind": "normal",
                 "features": [],
                 "uses_default_features": false,
@@ -2549,7 +2495,7 @@
               },
               {
                 "name": "libc_errno",
-                "package_key": "errno-0.3.14",
+                "package_key": "errno-0.3.15",
                 "kind": "normal",
                 "features": [],
                 "uses_default_features": false,
@@ -2559,7 +2505,7 @@
               },
               {
                 "name": "libc_errno",
-                "package_key": "errno-0.3.14",
+                "package_key": "errno-0.3.15",
                 "kind": "normal",
                 "features": [],
                 "uses_default_features": false,
@@ -2569,7 +2515,7 @@
               },
               {
                 "name": "libc",
-                "package_key": "libc-0.2.189",
+                "package_key": "libc-0.2.192",
                 "kind": "normal",
                 "features": [],
                 "uses_default_features": false,
@@ -2579,7 +2525,7 @@
               },
               {
                 "name": "libc",
-                "package_key": "libc-0.2.189",
+                "package_key": "libc-0.2.192",
                 "kind": "normal",
                 "features": [],
                 "uses_default_features": false,
@@ -2616,11 +2562,11 @@
               "no_std"
             ]
           },
-          "rustix-1.1.4": {
+          "rustix-1.1.6": {
             "runtime_dependencies": [
               {
                 "name": "bitflags",
-                "package_key": "bitflags-2.13.1",
+                "package_key": "bitflags-2.13.2",
                 "kind": "normal",
                 "features": [],
                 "uses_default_features": false,
@@ -2630,7 +2576,7 @@
               },
               {
                 "name": "libc_errno",
-                "package_key": "errno-0.3.14",
+                "package_key": "errno-0.3.15",
                 "kind": "normal",
                 "features": [],
                 "uses_default_features": false,
@@ -2640,7 +2586,7 @@
               },
               {
                 "name": "libc_errno",
-                "package_key": "errno-0.3.14",
+                "package_key": "errno-0.3.15",
                 "kind": "normal",
                 "features": [],
                 "uses_default_features": false,
@@ -2650,7 +2596,7 @@
               },
               {
                 "name": "libc_errno",
-                "package_key": "errno-0.3.14",
+                "package_key": "errno-0.3.15",
                 "kind": "normal",
                 "features": [],
                 "uses_default_features": false,
@@ -2660,7 +2606,7 @@
               },
               {
                 "name": "libc",
-                "package_key": "libc-0.2.189",
+                "package_key": "libc-0.2.192",
                 "kind": "normal",
                 "features": [],
                 "uses_default_features": false,
@@ -2670,7 +2616,7 @@
               },
               {
                 "name": "libc",
-                "package_key": "libc-0.2.189",
+                "package_key": "libc-0.2.192",
                 "kind": "normal",
                 "features": [],
                 "uses_default_features": false,
@@ -2738,11 +2684,11 @@
               "no_std"
             ]
           },
-          "rustix-1.1.4": {
+          "rustix-1.1.6": {
             "runtime_dependencies": [
               {
                 "name": "bitflags",
-                "package_key": "bitflags-2.13.1",
+                "package_key": "bitflags-2.13.2",
                 "kind": "normal",
                 "features": [],
                 "uses_default_features": false,
@@ -2752,7 +2698,7 @@
               },
               {
                 "name": "libc_errno",
-                "package_key": "errno-0.3.14",
+                "package_key": "errno-0.3.15",
                 "kind": "normal",
                 "features": [],
                 "uses_default_features": false,
@@ -2762,7 +2708,7 @@
               },
               {
                 "name": "libc_errno",
-                "package_key": "errno-0.3.14",
+                "package_key": "errno-0.3.15",
                 "kind": "normal",
                 "features": [],
                 "uses_default_features": false,
@@ -2772,7 +2718,7 @@
               },
               {
                 "name": "libc_errno",
-                "package_key": "errno-0.3.14",
+                "package_key": "errno-0.3.15",
                 "kind": "normal",
                 "features": [],
                 "uses_default_features": false,
@@ -2782,7 +2728,7 @@
               },
               {
                 "name": "libc",
-                "package_key": "libc-0.2.189",
+                "package_key": "libc-0.2.192",
                 "kind": "normal",
                 "features": [],
                 "uses_default_features": false,
@@ -2792,7 +2738,7 @@
               },
               {
                 "name": "libc",
-                "package_key": "libc-0.2.189",
+                "package_key": "libc-0.2.192",
                 "kind": "normal",
                 "features": [],
                 "uses_default_features": false,
@@ -2847,35 +2793,35 @@
     "aho-corasick-1.1.5": {
       "edition": "2021"
     },
-    "anstream-1.0.0": {
+    "anstream-1.0.1": {
       "edition": "2021"
     },
-    "anstyle-1.0.14": {
+    "anstyle-1.0.15": {
       "edition": "2021"
     },
-    "anstyle-parse-1.0.0": {
+    "anstyle-parse-1.0.1": {
       "edition": "2021"
     },
-    "anstyle-query-1.1.5": {
+    "anstyle-query-1.1.6": {
       "edition": "2021"
     },
-    "anyhow-1.0.104": {
+    "anyhow-1.0.105": {
       "edition": "2021",
       "build_script": "build.rs"
     },
-    "bitflags-2.13.1": {
+    "bitflags-2.13.2": {
       "edition": "2021"
     },
     "block-buffer-0.10.4": {
       "edition": "2018"
     },
-    "bytes-1.12.1": {
+    "bytes-1.12.2": {
       "edition": "2021"
     },
-    "cfg-if-1.0.4": {
+    "cfg-if-1.0.5": {
       "edition": "2018"
     },
-    "clap-4.6.6": {
+    "clap-4.6.10": {
       "edition": "2024",
       "binaries": [
         {
@@ -2884,17 +2830,17 @@
         }
       ]
     },
-    "clap_builder-4.6.6": {
+    "clap_builder-4.6.10": {
       "edition": "2024"
     },
-    "clap_derive-4.6.4": {
+    "clap_derive-4.6.9": {
       "edition": "2024",
       "proc_macro": true
     },
-    "clap_lex-1.1.0": {
+    "clap_lex-1.1.2": {
       "edition": "2024"
     },
-    "colorchoice-1.0.5": {
+    "colorchoice-1.0.6": {
       "edition": "2021"
     },
     "colored-3.1.1": {
@@ -2909,16 +2855,16 @@
     "digest-0.10.7": {
       "edition": "2018"
     },
-    "either-1.17.0": {
+    "either-1.19.0": {
       "edition": "2021"
     },
     "env_home-0.1.0": {
       "edition": "2015"
     },
-    "equivalent-1.0.2": {
+    "equivalent-1.0.3": {
       "edition": "2015"
     },
-    "errno-0.3.14": {
+    "errno-0.3.15": {
       "edition": "2018"
     },
     "forge-gen-0.1.3": {
@@ -2937,38 +2883,38 @@
     "glob-0.3.4": {
       "edition": "2021"
     },
-    "hashbrown-0.17.1": {
+    "hashbrown-0.17.2": {
       "edition": "2024"
     },
     "heck-0.5.0": {
       "edition": "2021"
     },
-    "indexmap-2.14.0": {
+    "indexmap-2.15.0": {
       "edition": "2024"
     },
     "is_terminal_polyfill-1.70.2": {
       "edition": "2021"
     },
-    "itoa-1.0.18": {
+    "itoa-1.0.19": {
       "edition": "2021"
     },
-    "lazy_static-1.5.0": {
+    "lazy_static-1.5.1": {
       "edition": "2015"
     },
-    "libc-0.2.189": {
+    "libc-0.2.192": {
       "edition": "2021",
       "build_script": "build.rs"
     },
     "linux-raw-sys-0.12.1": {
       "edition": "2021"
     },
-    "log-0.4.33": {
+    "log-0.4.35": {
       "edition": "2021"
     },
     "matchers-0.2.0": {
       "edition": "2018"
     },
-    "memchr-2.8.3": {
+    "memchr-2.8.4": {
       "edition": "2021"
     },
     "memo-map-0.3.4": {
@@ -2977,7 +2923,7 @@
     "minijinja-2.24.0": {
       "edition": "2021"
     },
-    "mio-1.2.2": {
+    "mio-1.2.6": {
       "edition": "2021"
     },
     "nu-ansi-term-0.50.3": {
@@ -2986,7 +2932,7 @@
     "once_cell-1.21.4": {
       "edition": "2021"
     },
-    "pin-project-lite-0.2.17": {
+    "pin-project-lite-0.2.19": {
       "edition": "2018"
     },
     "proc-macro2-1.0.107": {
@@ -2997,32 +2943,32 @@
       "edition": "2021",
       "build_script": "build.rs"
     },
-    "regex-automata-0.4.18": {
+    "regex-automata-0.4.19": {
       "edition": "2021"
     },
-    "regex-syntax-0.8.11": {
+    "regex-syntax-0.8.12": {
       "edition": "2021"
     },
-    "rustix-1.1.4": {
+    "rustix-1.1.6": {
       "edition": "2021",
       "build_script": "build.rs"
     },
     "ryu-1.0.23": {
       "edition": "2021"
     },
-    "serde-1.0.229": {
+    "serde-1.0.230": {
       "edition": "2021",
       "build_script": "build.rs"
     },
-    "serde_core-1.0.229": {
+    "serde_core-1.0.230": {
       "edition": "2021",
       "build_script": "build.rs"
     },
-    "serde_derive-1.0.229": {
+    "serde_derive-1.0.230": {
       "edition": "2021",
       "proc_macro": true
     },
-    "serde_json-1.0.151": {
+    "serde_json-1.0.157": {
       "edition": "2021",
       "build_script": "build.rs"
     },
@@ -3038,33 +2984,30 @@
     "sharded-slab-0.1.7": {
       "edition": "2018"
     },
-    "signal-hook-registry-1.4.8": {
+    "signal-hook-registry-1.4.9": {
       "edition": "2015"
     },
-    "smallvec-1.15.2": {
+    "smallvec-1.16.7": {
       "edition": "2018"
     },
     "strsim-0.11.1": {
       "edition": "2015"
     },
-    "syn-2.0.119": {
+    "syn-3.0.10": {
       "edition": "2021"
     },
-    "syn-3.0.3": {
-      "edition": "2021"
-    },
-    "thiserror-2.0.20": {
+    "thiserror-2.0.21": {
       "edition": "2021",
       "build_script": "build.rs"
     },
-    "thiserror-impl-2.0.20": {
+    "thiserror-impl-2.0.21": {
       "edition": "2021",
       "proc_macro": true
     },
     "thread_local-1.1.10": {
       "edition": "2021"
     },
-    "tokio-1.53.1": {
+    "tokio-1.55.0": {
       "edition": "2021"
     },
     "tokio-macros-2.7.2": {
@@ -3083,29 +3026,29 @@
     "toml_write-0.1.2": {
       "edition": "2021"
     },
-    "tracing-0.1.44": {
+    "tracing-0.1.45": {
       "edition": "2018"
     },
-    "tracing-attributes-0.1.31": {
+    "tracing-attributes-0.1.32": {
       "edition": "2018",
       "proc_macro": true
     },
-    "tracing-core-0.1.36": {
+    "tracing-core-0.1.37": {
       "edition": "2018"
     },
     "tracing-log-0.2.0": {
       "edition": "2018"
     },
-    "tracing-serde-0.2.0": {
+    "tracing-serde-0.2.1": {
       "edition": "2018"
     },
-    "tracing-subscriber-0.3.23": {
+    "tracing-subscriber-0.3.24": {
       "edition": "2018"
     },
     "typenum-1.20.1": {
       "edition": "2018"
     },
-    "unicode-ident-1.0.24": {
+    "unicode-ident-1.0.27": {
       "edition": "2021"
     },
     "unsafe-libyaml-0.2.11": {

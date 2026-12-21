@@ -1,5 +1,6 @@
-use std::collections::BTreeMap;
-use std::path::Path;
+use std::collections::{BTreeMap, BTreeSet};
+use std::fmt;
+use std::path::{Path, PathBuf};
 use std::time::Instant;
 
 use anyhow::{Context, Result, bail};
@@ -238,6 +239,12 @@ pub struct Args {
     /// Pinned versions the IR's provenance records, `takumi=x.y.z,iac_forge=x.y.z` (twin)
     #[arg(long)]
     pub twin_versions: Option<String>,
+
+    #[arg(
+        long,
+        help = "Render into a scratch directory and exit 1 on any difference with the committed outputs"
+    )]
+    pub check: bool,
 }
 
 /// Run the generate command.
@@ -246,6 +253,7 @@ pub struct Args {
 ///
 /// Returns an error if spec loading, tool resolution, or generation fails.
 pub async fn run(args: Args) -> Result<()> {
+    let check = args.check;
     let manifest_path = args
         .manifest
         .clone()
@@ -282,6 +290,12 @@ pub async fn run(args: Args) -> Result<()> {
     // through serde_yaml + serde_json once, up front, and pointing every
     // downstream task at the converted JSON path. The original spec is
     // never mutated.
+    let committed = config.output_dir.clone();
+    let scratch = if check { Some(Scratch::new()?) } else { None };
+    if let Some(scratch) = &scratch {
+        config.output_dir = scratch.path().display().to_string();
+    }
+
     let original_spec = config.spec.clone();
     config.spec = ensure_json_spec(&config.spec, &config.output_dir)?;
 
@@ -413,6 +427,120 @@ pub async fn run(args: Args) -> Result<()> {
         bail!("{fail_count} generator(s) failed");
     }
 
+    if let Some(scratch) = &scratch {
+        let units: Vec<PathBuf> = results
+            .iter()
+            .filter_map(|r| Path::new(&r.output_dir).strip_prefix(scratch.path()).ok())
+            .map(Path::to_path_buf)
+            .collect();
+        lock(Path::new(&committed), scratch.path(), &units)?;
+        println!("  {} {committed} matches the rendering\n", "clean".green());
+    }
+
+    Ok(())
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+enum Drift {
+    Missing(PathBuf),
+    Stale(PathBuf),
+    Changed(PathBuf),
+}
+
+impl fmt::Display for Drift {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::Missing(p) => write!(f, "missing: {} is rendered and not committed", p.display()),
+            Self::Stale(p) => write!(f, "stale: {} is committed and no longer rendered", p.display()),
+            Self::Changed(p) => write!(f, "changed: {} differs from its rendering", p.display()),
+        }
+    }
+}
+
+struct Scratch(PathBuf);
+
+impl Scratch {
+    fn new() -> Result<Self> {
+        let nanos = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map_or(0, |d| d.as_nanos());
+        static SEQ: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+        let seq = SEQ.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+        let dir = std::env::temp_dir().join(format!(
+            "forge-gen-check-{}-{nanos}-{seq}",
+            std::process::id()
+        ));
+        std::fs::create_dir_all(&dir)
+            .with_context(|| format!("creating scratch directory {}", dir.display()))?;
+        Ok(Self(dir))
+    }
+
+    fn path(&self) -> &Path {
+        &self.0
+    }
+}
+
+impl Drop for Scratch {
+    fn drop(&mut self) {
+        let _ = std::fs::remove_dir_all(&self.0);
+    }
+}
+
+fn files_under(root: &Path, unit: &Path) -> Result<BTreeSet<PathBuf>> {
+    let mut found = BTreeSet::new();
+    let mut pending = vec![root.join(unit)];
+    while let Some(dir) = pending.pop() {
+        if !dir.is_dir() {
+            continue;
+        }
+        for entry in std::fs::read_dir(&dir).with_context(|| format!("reading {}", dir.display()))? {
+            let path = entry?.path();
+            if path.is_dir() {
+                pending.push(path);
+            } else if let Ok(rel) = path.strip_prefix(root) {
+                found.insert(rel.to_path_buf());
+            }
+        }
+    }
+    Ok(found)
+}
+
+fn drift(committed: &Path, rendered: &Path, units: &[PathBuf]) -> Result<Vec<Drift>> {
+    let mut found = Vec::new();
+    for unit in units {
+        let fresh = files_under(rendered, unit)?;
+        let kept = files_under(committed, unit)?;
+        for rel in fresh.union(&kept) {
+            match (fresh.contains(rel), kept.contains(rel)) {
+                (true, false) => found.push(Drift::Missing(rel.clone())),
+                (false, true) => found.push(Drift::Stale(rel.clone())),
+                _ => {
+                    let a = std::fs::read(rendered.join(rel))
+                        .with_context(|| format!("reading rendered {}", rel.display()))?;
+                    let b = std::fs::read(committed.join(rel))
+                        .with_context(|| format!("reading committed {}", rel.display()))?;
+                    if a != b {
+                        found.push(Drift::Changed(rel.clone()));
+                    }
+                }
+            }
+        }
+    }
+    Ok(found)
+}
+
+fn lock(committed: &Path, rendered: &Path, units: &[PathBuf]) -> Result<()> {
+    let found = drift(committed, rendered, units)?;
+    for d in &found {
+        println!("  {} {d}", "drift".red().bold());
+    }
+    if !found.is_empty() {
+        bail!(
+            "{} generated file(s) drift from {}; run forge-gen generate to rewrite them",
+            found.len(),
+            committed.display()
+        );
+    }
     Ok(())
 }
 
@@ -2108,5 +2236,78 @@ mod tests {
         let task = build_openapi_task("go", "sdk", &config);
         assert_eq!(task.additional_properties.as_deref(), Some("zeta=1,alpha=2"));
         assert!(task.template_dir.is_none());
+    }
+
+    fn tree(files: &[(&str, &str)]) -> Scratch {
+        let root = Scratch::new().unwrap();
+        for (rel, body) in files {
+            let path = root.path().join(rel);
+            std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+            std::fs::write(path, body).unwrap();
+        }
+        root
+    }
+
+    fn sdk_go() -> Vec<PathBuf> {
+        vec![PathBuf::from("sdk/go")]
+    }
+
+    #[test]
+    fn check_passes_when_the_committed_tree_equals_the_rendering() {
+        let files = [("sdk/go/client.go", "package api\n"), ("sdk/go/docs/A.md", "# A\n")];
+        let committed = tree(&files);
+        let rendered = tree(&files);
+        assert!(drift(committed.path(), rendered.path(), &sdk_go()).unwrap().is_empty());
+        assert!(lock(committed.path(), rendered.path(), &sdk_go()).is_ok());
+    }
+
+    #[test]
+    fn check_fails_on_an_edited_generated_file() {
+        let committed = tree(&[("sdk/go/client.go", "package api // edited\n")]);
+        let rendered = tree(&[("sdk/go/client.go", "package api\n")]);
+        assert_eq!(
+            drift(committed.path(), rendered.path(), &sdk_go()).unwrap(),
+            vec![Drift::Changed(PathBuf::from("sdk/go/client.go"))]
+        );
+        let err = lock(committed.path(), rendered.path(), &sdk_go()).unwrap_err();
+        assert!(err.to_string().contains("1 generated file(s) drift"), "{err}");
+    }
+
+    #[test]
+    fn check_fails_on_a_missing_or_stale_file() {
+        let committed = tree(&[("sdk/go/old.go", "x")]);
+        let rendered = tree(&[("sdk/go/new.go", "y")]);
+        assert_eq!(
+            drift(committed.path(), rendered.path(), &sdk_go()).unwrap(),
+            vec![
+                Drift::Missing(PathBuf::from("sdk/go/new.go")),
+                Drift::Stale(PathBuf::from("sdk/go/old.go")),
+            ]
+        );
+        assert!(lock(committed.path(), rendered.path(), &sdk_go()).is_err());
+    }
+
+    #[test]
+    fn check_reads_only_the_rendered_units() {
+        let committed = tree(&[("sdk/go/a.go", "a"), ("README.md", "kept")]);
+        let rendered = tree(&[("sdk/go/a.go", "a")]);
+        assert!(lock(committed.path(), rendered.path(), &sdk_go()).is_ok());
+    }
+
+    #[test]
+    fn check_fails_when_nothing_is_committed() {
+        let committed = tree(&[]);
+        let rendered = tree(&[("sdk/go/a.go", "a")]);
+        assert!(lock(committed.path(), rendered.path(), &sdk_go()).is_err());
+    }
+
+    #[test]
+    fn the_scratch_directory_is_removed_on_drop() {
+        let path = {
+            let scratch = Scratch::new().unwrap();
+            assert!(scratch.path().is_dir());
+            scratch.path().to_path_buf()
+        };
+        assert!(!path.exists());
     }
 }

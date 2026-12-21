@@ -544,6 +544,7 @@ mod tests {
             group_by: None,
             teom_home: None,
             twin_versions: None,
+            check: false,
         }
     }
 

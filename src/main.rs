@@ -26,26 +26,56 @@ pub struct Cli {
 /// Available subcommands.
 #[derive(Subcommand)]
 pub enum Command {
-    /// Generate code from an `OpenAPI` spec (SDKs, servers, `IaC`, schemas, docs)
+    /// Generate code from an `OpenAPI` spec (SDKs, servers, `IaC`, schemas, docs); `--check` is the drift lock
     Generate(Box<commands::generate::Args>),
 
     /// List all available generators by category
     List(commands::list::Args),
 
-    /// Validate an `OpenAPI` spec and print a summary
+    /// Alias of `generate`: validate an `OpenAPI` spec and print a summary
     Validate(commands::validate::Args),
 
-    /// Create a starter forge-gen.toml manifest in the current directory
-    Init(commands::init::Args),
+    /// Create a starter forge-gen.toml manifest (alias: `init`)
+    #[command(visible_alias = "init")]
+    New(commands::init::Args),
 
-    /// Render a native target (Go files from spec directories), or check it for drift
+    /// Alias of `generate`: render a native target (Go files from spec directories), or check it for drift
     Render(commands::render::Args),
+}
+
+impl Command {
+    #[must_use]
+    pub const fn verb(&self) -> &'static str {
+        match self {
+            Self::Generate(_) => "generate",
+            Self::List(_) => "list",
+            Self::Validate(_) => "validate",
+            Self::New(_) => "new",
+            Self::Render(_) => "render",
+        }
+    }
+
+    #[must_use]
+    pub const fn canonical(&self) -> &'static str {
+        match self {
+            Self::Generate(_) | Self::Validate(_) | Self::Render(_) => "generate",
+            Self::List(_) => "list",
+            Self::New(_) => "new",
+        }
+    }
 }
 
 #[tokio::main]
 async fn main() -> ExitCode {
     let cli = Cli::parse();
     init_tracing(cli.json);
+    if cli.command.verb() != cli.command.canonical() {
+        eprintln!(
+            "forge-gen {} is an alias; the canonical verb is forge-gen {}",
+            cli.command.verb(),
+            cli.command.canonical()
+        );
+    }
 
     if let Command::Render(args) = &cli.command {
         return ExitCode::from(commands::render::run(args));
@@ -65,7 +95,7 @@ async fn run(cmd: Command) -> anyhow::Result<()> {
         Command::Generate(args) => commands::generate::run(*args).await,
         Command::List(args) => commands::list::run(&args),
         Command::Validate(args) => commands::validate::run(&args),
-        Command::Init(args) => commands::init::run(&args),
+        Command::New(args) => commands::init::run(&args),
         Command::Render(args) => match commands::render::run(&args) {
             0 => Ok(()),
             code => anyhow::bail!("render exited {code}"),
@@ -116,15 +146,15 @@ mod tests {
     #[test]
     fn cli_parse_init_subcommand() {
         let cli = Cli::try_parse_from(["forge-gen", "init"]).unwrap();
-        assert!(matches!(cli.command, Command::Init(_)));
+        assert!(matches!(cli.command, Command::New(_)));
     }
 
     #[test]
     fn cli_parse_init_with_dir() {
         let cli = Cli::try_parse_from(["forge-gen", "init", "--dir", "/tmp/foo"]).unwrap();
         match cli.command {
-            Command::Init(args) => assert_eq!(args.dir, "/tmp/foo"),
-            _ => panic!("expected Init"),
+            Command::New(args) => assert_eq!(args.dir, "/tmp/foo"),
+            _ => panic!("expected New"),
         }
     }
 
@@ -319,5 +349,66 @@ mod tests {
     #[test]
     fn cli_parse_validate_missing_spec_errors() {
         assert!(Cli::try_parse_from(["forge-gen", "validate"]).is_err());
+    }
+
+    #[test]
+    fn cli_parse_new_subcommand() {
+        let cli = Cli::try_parse_from(["forge-gen", "new", "--dir", "/tmp/foo"]).unwrap();
+        match &cli.command {
+            Command::New(args) => assert_eq!(args.dir, "/tmp/foo"),
+            _ => panic!("expected New"),
+        }
+        assert_eq!(cli.command.verb(), cli.command.canonical());
+    }
+
+    #[test]
+    fn cli_parse_generate_check() {
+        let cli = Cli::try_parse_from(["forge-gen", "generate", "--check"]).unwrap();
+        match cli.command {
+            Command::Generate(args) => assert!(args.check),
+            _ => panic!("expected Generate"),
+        }
+        let cli = Cli::try_parse_from(["forge-gen", "generate"]).unwrap();
+        match cli.command {
+            Command::Generate(args) => assert!(!args.check),
+            _ => panic!("expected Generate"),
+        }
+    }
+
+    #[test]
+    fn aliases_parse_and_name_their_canonical_verb() {
+        let cli = Cli::try_parse_from(["forge-gen", "init"]).unwrap();
+        assert!(matches!(cli.command, Command::New(_)));
+        assert_eq!(cli.command.canonical(), "new");
+        let cases = [
+            (vec!["forge-gen", "validate", "--spec", "api.yaml"], "generate"),
+            (vec!["forge-gen", "render", "--check"], "generate"),
+        ];
+        for (argv, canonical) in cases {
+            let cli = Cli::try_parse_from(&argv).unwrap();
+            assert_ne!(cli.command.verb(), canonical, "{argv:?}");
+            assert_eq!(cli.command.canonical(), canonical, "{argv:?}");
+        }
+    }
+
+    #[test]
+    fn canonical_verbs_are_their_own_canonical() {
+        for argv in [
+            vec!["forge-gen", "generate"],
+            vec!["forge-gen", "list"],
+            vec!["forge-gen", "new"],
+        ] {
+            let cli = Cli::try_parse_from(&argv).unwrap();
+            assert_eq!(cli.command.verb(), cli.command.canonical(), "{argv:?}");
+        }
+    }
+
+    #[test]
+    fn the_render_alias_still_runs_its_check() {
+        let cli = Cli::try_parse_from(["forge-gen", "render", "--check"]).unwrap();
+        match cli.command {
+            Command::Render(args) => assert_eq!(commands::render::run(&args), 2),
+            _ => panic!("expected Render"),
+        }
     }
 }

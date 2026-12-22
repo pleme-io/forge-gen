@@ -102,6 +102,10 @@ fn boolean(v: &Value, path: &str) -> Vec<String> {
     }
 }
 
+fn anything(_: &Value, _: &str) -> Vec<String> {
+    Vec::new()
+}
+
 fn free(v: &Value, path: &str) -> Vec<String> {
     if v.is_object() {
         Vec::new()

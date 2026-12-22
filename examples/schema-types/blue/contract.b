@@ -152,6 +152,15 @@ def boolean_problems(value, path)
 end
 
 @doc """
+anything_problems: no value is refused; the empty schema admits every JSON value.
+
+    anything_problems(1, "input") #=> []
+"""
+def anything_problems(_value, _path)
+  []
+end
+
+@doc """
 free_problems: why a value is not an object of any shape.
 
     free_problems([], "input") #=> ["input is an object"]

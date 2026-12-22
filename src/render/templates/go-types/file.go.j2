@@ -152,6 +152,10 @@ func boolean() check {
 	}
 }
 
+func anything() check {
+	return func(json.RawMessage, string) []string { return nil }
+}
+
 func free() check {
 	return func(raw json.RawMessage, path string) []string {
 		if kind(raw) != "object" {

@@ -280,3 +280,26 @@ fn go_types_omit_an_absent_collection_but_keep_an_empty_one() {
     }
     assert!(!text.contains("[]string      `json:\"grades,omitempty\"`"));
 }
+
+#[test]
+fn an_empty_schema_admits_any_json_value_in_every_target() {
+    let dir = scratch("any-value");
+    let schema = format!(
+        "{HEAD}  Thing:\n    type: object\n    additionalProperties: false\n    required: [vars]\n    properties:\n      vars:\n        type: object\n        additionalProperties: {{}}\n      one: {{}}\n"
+    );
+    std::fs::write(dir.join("s.yaml"), schema).unwrap();
+    let want = [
+        ("go-types", ["map[string]json.RawMessage", "json.RawMessage"]),
+        ("rust-types", ["BTreeMap<String, Value>", "Option<Value>"]),
+        ("blue-types", ["anything_problems", "anything_problems"]),
+    ];
+    for (target, needles) in want {
+        let out = dir.join(target);
+        let receipt = execute(&request(target, dir.join("s.yaml"), out.clone(), false));
+        assert_eq!(receipt.status, Status::Written, "{target}: {receipt:?}");
+        let text = std::fs::read_to_string(&out).unwrap();
+        for n in needles {
+            assert!(text.contains(n), "{target} lacks {n}:\n{text}");
+        }
+    }
+}

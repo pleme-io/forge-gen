@@ -73,6 +73,7 @@ pub enum Ty {
     Int(Option<i64>),
     Bool,
     Free,
+    Any,
     Named(String),
     List { items: Box<Ty>, min: Option<u64> },
     Map(Box<Ty>),
@@ -661,6 +662,7 @@ impl Loader<'_> {
                 }
             }
             Some(other) => return Err(Self::unsupported(def, "type", format!(" as {other}"))),
+            None if m.is_empty() => Ty::Any,
             None => return Err(Self::unsupported(def, "a schema", " with no type, $ref or oneOf")),
         };
         Ok((ty, nullable))

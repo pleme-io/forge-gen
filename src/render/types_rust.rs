@@ -77,6 +77,7 @@ fn base(ty: &Ty) -> String {
         Ty::Int(_) => String::from("i64"),
         Ty::Bool => String::from("bool"),
         Ty::Free => String::from("Map<String, Value>"),
+        Ty::Any => String::from("Value"),
         Ty::Named(n) => n.clone(),
         Ty::List { items, .. } => format!("Vec<{}>", base(items)),
         Ty::Map(v) => format!("BTreeMap<String, {}>", base(v)),
@@ -142,6 +143,7 @@ fn check(c: &Contract, ty: &Ty) -> String {
         ),
         Ty::Bool => String::from("&boolean"),
         Ty::Free => String::from("&free"),
+        Ty::Any => String::from("&anything"),
         Ty::Named(n) => format!("&check_{}", schema::snake(n)),
         Ty::List { items, min } => format!(
             "&|v, p| list(v, p, {}, {}, {})",
@@ -224,7 +226,7 @@ fn one(c: &Contract, t: &TypeDef) -> RustType {
                 })
                 .collect(),
             defaults: defaulted(fields)
-                .filter(|f| !matches!(f.ty, Ty::Free | Ty::List { .. } | Ty::Map(_)))
+                .filter(|f| !matches!(f.ty, Ty::Free | Ty::Any | Ty::List { .. } | Ty::Map(_)))
                 .map(|f| RustDefault {
                     field: ident(&f.json),
                     value: literal(f.default.as_ref().unwrap_or(&Default::Bool(false)), &f.ty),

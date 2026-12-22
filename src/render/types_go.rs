@@ -48,6 +48,7 @@ fn base(ty: &Ty) -> String {
         Ty::Int(_) => String::from("int64"),
         Ty::Bool => String::from("bool"),
         Ty::Free => String::from("map[string]any"),
+        Ty::Any => String::from("json.RawMessage"),
         Ty::Named(n) => n.clone(),
         Ty::List { items, .. } => format!("[]{}", base(items)),
         Ty::Map(v) => format!("map[string]{}", base(v)),
@@ -55,7 +56,7 @@ fn base(ty: &Ty) -> String {
 }
 
 fn nilable(ty: &Ty) -> bool {
-    matches!(ty, Ty::Free | Ty::List { .. } | Ty::Map(_))
+    matches!(ty, Ty::Free | Ty::Any | Ty::List { .. } | Ty::Map(_))
 }
 
 fn omit(f: &Field) -> &'static str {
@@ -132,6 +133,7 @@ fn check(c: &Contract, ty: &Ty) -> String {
         Ty::Int(Some(m)) => format!("integer({m})"),
         Ty::Bool => String::from("boolean()"),
         Ty::Free => String::from("free()"),
+        Ty::Any => String::from("anything()"),
         Ty::Named(n) => format!("check{n}"),
         Ty::List { items, min } => format!(
             "list({}, {}, {})",

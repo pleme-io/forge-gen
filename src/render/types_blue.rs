@@ -224,6 +224,7 @@ fn checker(c: &Contract, ty: &Ty, v: &str, p: &str, depth: usize) -> Result<Doc,
     match ty {
         Ty::Bool => Err(atom("boolean_problems")),
         Ty::Free => Err(atom("free_problems")),
+        Ty::Any => Err(atom("anything_problems")),
         Ty::Named(n) => Err(atom(format!("problems_{}", schema::snake(n)))),
         Ty::Text(t) => Ok(call("text_problems", vec![atom(v), atom(p), rules(t)])),
         Ty::Int(m) => Ok(call(

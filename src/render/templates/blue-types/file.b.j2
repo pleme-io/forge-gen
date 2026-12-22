@@ -136,15 +136,15 @@ def integer_problems(value, path, minimum)
 end
 
 @doc """
-boolean_problems: why a value is not a boolean.
+kind_problems: why a value is not of one JSON kind: fits asks the kind and noun names it, as "a boolean" or "an object".
 
-    boolean_problems("yes", "shadow") #=> ["shadow is a boolean"]
+    kind_problems("yes", "shadow", boolean?, "a boolean") #=> ["shadow is a boolean"]
 """
-def boolean_problems(value, path)
-  if boolean?(value)
+def kind_problems(value, path, fits, noun)
+  if fits(value)
     []
   else
-    ["#{subject(path)} is a boolean"]
+    ["#{subject(path)} is #{noun}"]
   end
 end
 
@@ -155,19 +155,6 @@ anything_problems: no value is refused; the empty schema admits every JSON value
 """
 def anything_problems(_value, _path)
   []
-end
-
-@doc """
-free_problems: why a value is not an object of any shape.
-
-    free_problems([], "input") #=> ["input is an object"]
-"""
-def free_problems(value, path)
-  if map?(value)
-    []
-  else
-    ["#{subject(path)} is an object"]
-  end
 end
 
 @doc """

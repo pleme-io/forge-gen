@@ -303,3 +303,22 @@ fn an_empty_schema_admits_any_json_value_in_every_target() {
         }
     }
 }
+
+#[test]
+fn blue_types_write_one_kind_check_and_one_check_per_value_set() {
+    let dir = scratch("blue-twins");
+    let schema = format!(
+        "{HEAD}  A:\n    type: object\n    additionalProperties: false\n    required: [on, any, via]\n    properties:\n      on: {{type: boolean}}\n      any: {{type: object}}\n      via: {{type: string, enum: [socket, direct]}}\n  B:\n    type: object\n    additionalProperties: false\n    required: [via]\n    properties:\n      via: {{type: string, enum: [socket, direct]}}\n"
+    );
+    std::fs::write(dir.join("s.yaml"), schema).unwrap();
+    let out = dir.join("contract.b");
+    let receipt = execute(&request("blue-types", dir.join("s.yaml"), out.clone(), false));
+    assert_eq!(receipt.status, Status::Written, "{receipt:?}");
+    let text = std::fs::read_to_string(&out).unwrap();
+    assert!(!text.contains("def boolean_problems"), "{text}");
+    assert!(!text.contains("def free_problems"), "{text}");
+    assert!(text.contains("kind_problems(v0, p0, boolean?, \"a boolean\")"), "{text}");
+    assert!(text.contains("kind_problems(v0, p0, map?, \"an object\")"), "{text}");
+    assert!(text.contains("B_VIA = A_VIA"), "{text}");
+    assert!(text.contains("def problems_b_via(value, path?)\n  problems_a_via(value, path)\nend"), "{text}");
+}

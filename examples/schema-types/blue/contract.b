@@ -139,15 +139,15 @@ def integer_problems(value, path, minimum)
 end
 
 @doc """
-boolean_problems: why a value is not a boolean.
+kind_problems: why a value is not of one JSON kind: fits asks the kind and noun names it, as "a boolean" or "an object".
 
-    boolean_problems("yes", "shadow") #=> ["shadow is a boolean"]
+    kind_problems("yes", "shadow", boolean?, "a boolean") #=> ["shadow is a boolean"]
 """
-def boolean_problems(value, path)
-  if boolean?(value)
+def kind_problems(value, path, fits, noun)
+  if fits(value)
     []
   else
-    ["#{subject(path)} is a boolean"]
+    ["#{subject(path)} is #{noun}"]
   end
 end
 
@@ -158,19 +158,6 @@ anything_problems: no value is refused; the empty schema admits every JSON value
 """
 def anything_problems(_value, _path)
   []
-end
-
-@doc """
-free_problems: why a value is not an object of any shape.
-
-    free_problems([], "input") #=> ["input is an object"]
-"""
-def free_problems(value, path)
-  if map?(value)
-    []
-  else
-    ["#{subject(path)} is an object"]
-  end
 end
 
 @doc """
@@ -627,7 +614,12 @@ def problems_content_block(value, path?)
         nullable: false,
         check: (v0, p0) -> text_problems(v0, p0, {})
       },
-      {name: "input", required: false, nullable: false, check: free_problems},
+      {
+        name: "input",
+        required: false,
+        nullable: false,
+        check: (v0, p0) -> kind_problems(v0, p0, map?, "an object")
+      },
       {
         name: "tool_use_id",
         required: false,
@@ -638,7 +630,7 @@ def problems_content_block(value, path?)
         name: "is_error",
         required: false,
         nullable: false,
-        check: boolean_problems
+        check: (v0, p0) -> kind_problems(v0, p0, boolean?, "a boolean")
       }
     ]
   )
@@ -686,7 +678,7 @@ def problems_tool_definition(value, path?)
         name: "input_schema",
         required: true,
         nullable: false,
-        check: free_problems
+        check: (v0, p0) -> kind_problems(v0, p0, map?, "an object")
       }
     ]
   )
@@ -740,7 +732,12 @@ def problems_output(value, path?)
         nullable: false,
         check: problems_output_format
       },
-      {name: "schema", required: false, nullable: false, check: free_problems}
+      {
+        name: "schema",
+        required: false,
+        nullable: false,
+        check: (v0, p0) -> kind_problems(v0, p0, map?, "an object")
+      }
     ]
   )
 end
@@ -851,7 +848,7 @@ def problems_budget(value, path?)
         name: "bound_output",
         required: false,
         nullable: false,
-        check: boolean_problems
+        check: (v0, p0) -> kind_problems(v0, p0, boolean?, "a boolean")
       }
     ]
   )
@@ -1409,7 +1406,7 @@ def problems_provenance(value, path?)
         name: "shadow",
         required: false,
         nullable: false,
-        check: boolean_problems
+        check: (v0, p0) -> kind_problems(v0, p0, boolean?, "a boolean")
       },
       {
         name: "depth_applied",
@@ -1484,13 +1481,13 @@ def problems_usage_reported(value, path?)
         name: "cache_read",
         required: false,
         nullable: false,
-        check: boolean_problems
+        check: (v0, p0) -> kind_problems(v0, p0, boolean?, "a boolean")
       },
       {
         name: "cache_creation",
         required: false,
         nullable: false,
-        check: boolean_problems
+        check: (v0, p0) -> kind_problems(v0, p0, boolean?, "a boolean")
       }
     ]
   )
@@ -1598,7 +1595,7 @@ def problems_cost(value, path?)
         name: "estimated",
         required: true,
         nullable: false,
-        check: boolean_problems
+        check: (v0, p0) -> kind_problems(v0, p0, boolean?, "a boolean")
       }
     ]
   )
@@ -1690,13 +1687,13 @@ def problems_ledger_row(value, path?)
         name: "shadow",
         required: false,
         nullable: false,
-        check: boolean_problems
+        check: (v0, p0) -> kind_problems(v0, p0, boolean?, "a boolean")
       },
       {
         name: "partial",
         required: false,
         nullable: false,
-        check: boolean_problems
+        check: (v0, p0) -> kind_problems(v0, p0, boolean?, "a boolean")
       },
       {
         name: "at",
@@ -1796,7 +1793,7 @@ def problems_provider_route(value, path?)
         name: "test_only",
         required: false,
         nullable: false,
-        check: boolean_problems
+        check: (v0, p0) -> kind_problems(v0, p0, boolean?, "a boolean")
       }
     ]
   )
@@ -1832,7 +1829,7 @@ def problems_model_presence(value, path?)
         name: "enabled",
         required: true,
         nullable: false,
-        check: boolean_problems
+        check: (v0, p0) -> kind_problems(v0, p0, boolean?, "a boolean")
       },
       {
         name: "probes",
@@ -1888,9 +1885,14 @@ def problems_probe_settings(value, path?)
         name: "passive",
         required: true,
         nullable: false,
-        check: boolean_problems
+        check: (v0, p0) -> kind_problems(v0, p0, boolean?, "a boolean")
       },
-      {name: "active", required: true, nullable: false, check: boolean_problems}
+      {
+        name: "active",
+        required: true,
+        nullable: false,
+        check: (v0, p0) -> kind_problems(v0, p0, boolean?, "a boolean")
+      }
     ]
   )
 end
@@ -2334,7 +2336,7 @@ def problems_presence_config(value, path?)
         name: "enabled",
         required: false,
         nullable: false,
-        check: boolean_problems
+        check: (v0, p0) -> kind_problems(v0, p0, boolean?, "a boolean")
       },
       {
         name: "probes",
@@ -2407,7 +2409,7 @@ def problems_socket_probe_config(value, path?)
         name: "enabled",
         required: false,
         nullable: false,
-        check: boolean_problems
+        check: (v0, p0) -> kind_problems(v0, p0, boolean?, "a boolean")
       },
       {
         name: "endpointEnv",
@@ -2444,7 +2446,7 @@ CLAUDE_PROBE_CONFIG_VIA: every value of claude probe config via.
 
     member?("socket", CLAUDE_PROBE_CONFIG_VIA) #=> true
 """
-CLAUDE_PROBE_CONFIG_VIA = %w[socket direct]
+CLAUDE_PROBE_CONFIG_VIA = HOST_PRESENCE_VIA
 
 @doc """
 problems_claude_probe_config_via: why a value is not a claude probe config via.
@@ -2452,7 +2454,7 @@ problems_claude_probe_config_via: why a value is not a claude probe config via.
     problems_claude_probe_config_via("socket") #=> []
 """
 def problems_claude_probe_config_via(value, path?)
-  text_problems(value, path, {one_of: CLAUDE_PROBE_CONFIG_VIA})
+  problems_host_presence_via(value, path)
 end
 
 @doc """
@@ -2478,7 +2480,7 @@ def problems_claude_probe_config(value, path?)
         name: "enabled",
         required: false,
         nullable: false,
-        check: boolean_problems
+        check: (v0, p0) -> kind_problems(v0, p0, boolean?, "a boolean")
       },
       {
         name: "keyFile",
@@ -2547,7 +2549,7 @@ def problems_session_probe_config(value, path?)
         name: "enabled",
         required: false,
         nullable: false,
-        check: boolean_problems
+        check: (v0, p0) -> kind_problems(v0, p0, boolean?, "a boolean")
       }
     ]
   )
@@ -2638,7 +2640,16 @@ def problems_routes_file_routes(value, path?)
           )
         end
       ],
-      ["object", (v0, p0) -> dict_problems(v0, p0, free_problems)]
+      [
+        "object",
+        fn(v0, p0)
+          dict_problems(
+            v0,
+            p0,
+            (v1, p1) -> kind_problems(v1, p1, map?, "an object")
+          )
+        end
+      ]
     ]
   )
 end

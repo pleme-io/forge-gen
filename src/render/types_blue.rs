@@ -38,20 +38,6 @@ fn quote(s: &str) -> String {
     out
 }
 
-fn words_list(values: &[String]) -> String {
-    if values
-        .iter()
-        .all(|v| !v.is_empty() && !v.chars().any(|c| c.is_whitespace() || "[]\\".contains(c)))
-    {
-        format!("%w[{}]", values.join(" "))
-    } else {
-        format!(
-            "[{}]",
-            values.iter().map(|v| quote(v)).collect::<Vec<_>>().join(", ")
-        )
-    }
-}
-
 fn upper(name: &str) -> String {
     schema::snake(name).to_ascii_uppercase()
 }
@@ -222,8 +208,8 @@ impl Doc {
 
 fn checker(c: &Contract, ty: &Ty, v: &str, p: &str, depth: usize) -> Result<Doc, Doc> {
     match ty {
-        Ty::Bool => Err(atom("boolean_problems")),
-        Ty::Free => Err(atom("free_problems")),
+        Ty::Bool => Ok(call("kind_problems", [v, p, "boolean?", "\"a boolean\""].map(atom).to_vec())),
+        Ty::Free => Ok(call("kind_problems", [v, p, "map?", "\"an object\""].map(atom).to_vec())),
         Ty::Any => Err(atom("anything_problems")),
         Ty::Named(n) => Err(atom(format!("problems_{}", schema::snake(n)))),
         Ty::Text(t) => Ok(call("text_problems", vec![atom(v), atom(p), rules(t)])),
@@ -314,14 +300,13 @@ fn body(c: &Contract, t: &TypeDef) -> String {
                 ),
             ],
         ),
-        Shape::Enum(_) => call(
-            "text_problems",
-            vec![
-                atom("value"),
-                atom("path"),
-                atom(format!("{{one_of: {}}}", upper(&t.name))),
-            ],
-        ),
+        Shape::Enum(_) => match twin(c, t) {
+            Some(u) => call(&format!("problems_{}", schema::snake(&u.name)), vec![atom("value"), atom("path")]),
+            None => call(
+                "text_problems",
+                vec![atom("value"), atom("path"), atom(format!("{{one_of: {}}}", upper(&t.name)))],
+            ),
+        },
         Shape::Alias(ty) => match checker(c, ty, "value", "path", 0) {
             Ok(doc) => doc,
             Err(named) => call(&named.flat(), vec![atom("value"), atom("path")]),
@@ -339,22 +324,19 @@ fn decoder(t: &TypeDef) -> String {
     .render(2, 2, 0)
 }
 
+fn twin<'a>(c: &'a Contract, t: &TypeDef) -> Option<&'a TypeDef> {
+    let Shape::Enum(values) = &t.shape else { return None };
+    c.types.iter().take_while(|u| u.name != t.name).find(|u| matches!(&u.shape, Shape::Enum(w) if w == values))
+}
+
 fn words_doc(prefix: &str, values: &[String]) -> String {
-    let list = words_list(values);
-    if list.starts_with("%w[") {
-        entry(
-            prefix,
-            Doc::Seq {
-                open: String::from("%w["),
-                items: values.iter().map(|v| atom(v.clone())).collect(),
-                close: "]",
-                commas: false,
-            },
-        )
-        .render(0, 0, 0)
+    let words = values.iter().all(|v| !v.is_empty() && !v.chars().any(|c| c.is_whitespace() || "[]\\".contains(c)));
+    let list = if words {
+        Doc::Seq { open: String::from("%w["), items: values.iter().map(|v| atom(v.clone())).collect(), close: "]", commas: false }
     } else {
-        entry(prefix, bracket("[", values.iter().map(|v| atom(quote(v))).collect(), "]")).render(0, 0, 0)
-    }
+        bracket("[", values.iter().map(|v| atom(quote(v))).collect(), "]")
+    };
+    entry(prefix, list).render(0, 0, 0)
 }
 
 fn one(c: &Contract, t: &TypeDef) -> BlueType {
@@ -369,7 +351,10 @@ fn one(c: &Contract, t: &TypeDef) -> BlueType {
         noun: t.noun(),
         a_noun: schema::article(&t.noun()),
         set: match &t.shape {
-            Shape::Enum(values) => words_doc(&format!("{upper_name} = "), values),
+            Shape::Enum(values) => match twin(c, t) {
+                Some(u) => format!("{upper_name} = {}", upper(&u.name)),
+                None => words_doc(&format!("{upper_name} = "), values),
+            },
             _ => String::new(),
         },
         example: match &t.shape {

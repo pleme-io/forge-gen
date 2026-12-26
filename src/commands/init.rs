@@ -19,7 +19,7 @@ const STARTER_MANIFEST: &str = r#"# forge-gen.toml — unified code generation m
 # Or override on the CLI: forge-gen generate --spec api.yaml --sdks go,python
 
 [spec]
-path = "openapi.yaml"
+path = "spec/openapi.yaml"
 # version = "3.0"   # optional; informational only
 
 [output]
@@ -186,7 +186,7 @@ mod tests {
             parsed.unwrap_err()
         );
         let m = parsed.unwrap();
-        assert_eq!(m.spec.as_ref().unwrap().path, "openapi.yaml");
+        assert_eq!(m.spec.as_ref().unwrap().path, "spec/openapi.yaml");
         assert_eq!(
             m.sdks.as_ref().unwrap().targets,
             vec!["go", "python", "typescript"]

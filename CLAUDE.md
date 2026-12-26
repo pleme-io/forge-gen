@@ -16,7 +16,7 @@
 ```bash
 cargo build
 cargo test           # 257 tests
-cargo run -- generate --spec openapi.yaml --sdks rust,go --mcp mcp-rust
+cargo run -- generate --spec spec/openapi.yaml --sdks rust,go --mcp mcp-rust
 cargo run -- list    # show all registered generators
 cargo run -- list --category completion  # filter by category
 ```
@@ -75,7 +75,7 @@ Invokes external tools (openapi-generator-cli, iac-forge, mcp-forge, completion-
 templateDir = "templates"   # optional: default `-t` for every openapi-generator target
 
 [spec]
-path = "openapi.yaml"
+path = "spec/openapi.yaml"
 
 [output]
 dir = "./generated"

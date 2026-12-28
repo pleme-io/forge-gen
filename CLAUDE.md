@@ -267,6 +267,25 @@ Refused (`$defs.<Def>: <keyword> is not supported...`): any keyword outside the 
 Templates: `file.go.j2` / `file.rs.j2` / `file.b.j2` (runtime) and `type.j2`. blue bodies are laid out in Rust at blue fmt's 80 columns so `blue check` passes as generated.
 Verify by hand after a change (no go or blue in the nix sandbox): `cd examples/schema-types/go && gofmt -l . && go vet ./... && go test ./...` (request, gate, presence and roundtrip vectors; an optional list, map or free object is `omitzero`, so a missing one and an empty one stay apart) and `blue check blue/contract.b && blue test blue/contract.b`. The Rust module is compiled and run against the vectors inside `cargo test` (`types_tests.rs`).
 
+### `python-client`
+
+```
+forge-gen render --target python-client --input openapi.yaml --out shelf.py --package unused [--property operations=listThings,addThing] [--property mode=async] [--check]
+```
+
+Input: one OpenAPI 3.1 contract. Output: one Python file (Pydantic 2, httpx): the models the chosen operations reach, `Client` with one typed method per operation, `RefusedError` with the typed problem, and `OPERATIONS`, a catalog that carries each `x-<word>` of an operation as a typed field. Clean under pyright strict; it is not laid out by ruff, so a consumer lists the file under `extend-exclude`.
+
+| Contract | Python |
+|---|---|
+| object / string `enum` / other schema | model / `StrEnum` / `type` alias; inline `enum` is a `Literal` |
+| reached only from a request body | unknown field refused; anything an answer carries ignores a new field |
+| `anyOf: [X, {type: "null"}]`, not required | `X \| None` |
+| header parameter `X-On-Behalf-Of` (also path level) | keyword `on_behalf_of` |
+| any answer that is not 2xx, a redirect included | `RefusedError(status, problem, text)` |
+
+Refused by name: `allOf`, `oneOf`, an unnamed object inside another, a format other than date and date-time, two names that become one, an operation that lacks an `x-` word the others have.
+Verify by hand after a change: `cd examples/python-client/python && uv run --with pydantic,httpx,pytest pytest` and `pyright`.
+
 ## Design Decisions
 
 - **External tool dispatch** — does NOT embed generators; invokes `openapi-generator-cli`, `iac-forge`, `mcp-forge`, `completion-forge` as subprocesses

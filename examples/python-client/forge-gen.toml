@@ -1,0 +1,4 @@
+[render.python-client]
+input = "openapi.yaml"
+out = "python/shelf.py"
+package = "shelf"

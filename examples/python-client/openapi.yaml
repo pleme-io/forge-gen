@@ -1,0 +1,80 @@
+openapi: 3.1.0
+info: {title: shelf, version: "1", description: Lends things and takes them back.}
+paths:
+  /things:
+    parameters:
+      - {name: X-On-Behalf-Of, in: header, description: the person who asks, schema: {type: string}}
+    get:
+      operationId: listThings
+      summary: what is on the shelf
+      x-effect: read
+      parameters:
+        - {name: from, in: query, description: the first day, schema: {type: string, format: date}}
+        - {name: free, in: query, schema: {type: boolean}}
+      responses:
+        "200":
+          description: the things
+          content: {application/json: {schema: {type: array, items: {$ref: "#/components/schemas/Thing"}}}}
+        "403": {$ref: "#/components/responses/Refused"}
+    post:
+      operationId: addThing
+      summary: puts a thing on the shelf
+      x-effect: change
+      requestBody:
+        content: {application/json: {schema: {$ref: "#/components/schemas/NewThing"}}}
+      responses:
+        "201":
+          description: the thing
+          content: {application/json: {schema: {$ref: "#/components/schemas/Thing"}}}
+        "422": {$ref: "#/components/responses/Refused"}
+  /things/{name}:
+    delete:
+      operationId: removeThing
+      summary: takes a thing off the shelf
+      x-effect: end
+      parameters:
+        - {name: name, in: path, required: true, schema: {type: string}}
+      responses:
+        "204": {description: gone}
+        "404": {$ref: "#/components/responses/Refused"}
+  /things/{name}/label:
+    get:
+      operationId: getLabel
+      summary: the label as text
+      x-effect: read
+      parameters:
+        - {name: name, in: path, required: true, schema: {type: string}}
+      responses:
+        "200": {description: the label, content: {text/plain: {schema: {type: string}}}}
+components:
+  responses:
+    Refused:
+      description: why not
+      content: {application/json: {schema: {$ref: "#/components/schemas/Problem"}}}
+  schemas:
+    NewThing:
+      type: object
+      additionalProperties: false
+      required: [name]
+      properties:
+        name: {type: string, maxLength: 40, description: how it is called}
+        state: {$ref: "#/components/schemas/State"}
+    Problem:
+      type: object
+      properties:
+        error: {type: string}
+    State:
+      type: string
+      enum: [on shelf, lent]
+    Thing:
+      type: object
+      required: [name, state, addedAt, tags]
+      properties:
+        addedAt: {type: string, format: date-time}
+        from: {type: string, description: who gave it}
+        name: {type: string}
+        notes: {type: object}
+        parts: {type: array, items: {$ref: "#/components/schemas/Thing"}}
+        state: {$ref: "#/components/schemas/State"}
+        tags: {anyOf: [{type: array, items: {type: string}}, {type: "null"}]}
+        weights: {type: object, additionalProperties: {type: number}}

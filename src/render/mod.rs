@@ -2,6 +2,7 @@ pub mod events;
 pub mod go;
 pub mod migrations;
 pub mod ops;
+pub mod python_client;
 pub mod schema;
 pub mod types;
 
@@ -126,6 +127,7 @@ pub static TARGETS: &[&dyn Target] = &[
     &types::GoTypes,
     &types::RustTypes,
     &types::BlueTypes,
+    &python_client::PythonClient,
 ];
 
 pub fn target(name: &str) -> Result<&'static dyn Target, RenderError> {

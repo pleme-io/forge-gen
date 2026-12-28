@@ -1,0 +1,230 @@
+{% set go = "await " if asynchronous else "" %}
+{% set fn = "async def" if asynchronous else "def" %}
+{{ doc }}
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+{% if uses.date or uses.datetime %}
+from datetime import {% if uses.date %}date{% if uses.datetime %}, {% endif %}{% endif %}{% if uses.datetime %}datetime{% endif %}
+
+{% endif %}
+{% if uses.enums %}
+from enum import StrEnum
+{% endif %}
+from types import MappingProxyType, TracebackType
+from typing import {% if uses.any %}Any, {% endif %}Final{% if uses.literal %}, Literal{% endif %}
+
+from urllib.parse import {% if uses.path %}quote, {% endif %}urlsplit
+
+import httpx
+from pydantic import BaseModel, ConfigDict{% if uses.field %}, Field{% endif %}{% if uses.lists %}, TypeAdapter{% endif %}{% if problem %}, ValidationError{% endif %}
+
+
+CONTRACT_VERSION: Final = {{ version|goquote }}
+
+
+class _Answer(BaseModel):
+    model_config = ConfigDict(frozen=True, populate_by_name=True, protected_namespaces=())
+
+
+class _Body(_Answer):
+    model_config = ConfigDict(extra="forbid")
+{% for m in models %}
+
+
+{% if m.kind == "enum" %}
+class {{ m.name }}(StrEnum):
+{% if m.doc %}
+    {{ m.doc }}
+
+{% endif %}
+{% for x in m.members %}
+    {{ x.line }}
+{% endfor %}
+{% elif m.kind == "alias" %}
+type {{ m.name }} = {{ m.members[0].line }}
+{% else %}
+class {{ m.name }}({{ "_Body" if m.strict else "_Answer" }}):
+{% if m.doc %}
+    {{ m.doc }}
+
+{% endif %}
+{% for x in m.members %}
+    {{ x.line }}
+{% endfor %}
+{% if not m.members and not m.doc %}
+    pass
+{% endif %}
+{% endif %}
+{% endfor %}
+
+
+@dataclass(frozen=True, slots=True)
+class Operation:
+    "One action of the contract, with what it needs and does."
+
+    name: str
+    says: str
+    method: str
+    path: str
+{% for t in traits %}
+    {{ t[0] }}: {{ t[1] }}
+{% endfor %}
+
+
+OPERATIONS: Final = MappingProxyType(
+    {
+{% for c in calls %}
+        {{ c.id|goquote }}: Operation(
+            name={{ c.id|goquote }},
+            says={{ c.doc }},
+            method={{ c.method|goquote }},
+            path={{ c.path|goquote }},
+{% for t in c.traits %}
+            {{ t[0] }}={{ t[1]|goquote }},
+{% endfor %}
+        ),
+{% endfor %}
+    }
+)
+
+
+class RefusedError(Exception):
+    "The service answered and did not do it. `problem` says why, field by field."
+
+    def __init__(self, status: int, problem: {{ problem ~ " | None" if problem else "None" }}, text: str) -> None:
+        super().__init__(f"{status}: {text[:500]}")
+        self.status = status
+        self.problem = problem
+        self.text = text
+
+
+{% if uses.path %}
+def _part(value: object) -> str:
+    text = str(value)
+    if text in ("", ".", ".."):
+        raise ValueError(f"{text!r} cannot be a part of a path")
+    return quote(text, safe="")
+
+
+{% endif %}
+def _word(value: object) -> str:
+    return ("true" if value else "false") if isinstance(value, bool) else str(value)
+
+
+class Client:
+    "A typed client: one method for each operation of the contract."
+
+    def __init__(
+        self,
+        url: str,
+        token: str,
+        *,
+        timeout: float = 30.0,
+        transport: {{ "httpx.AsyncBaseTransport" if asynchronous else "httpx.BaseTransport" }} | None = None,
+    ) -> None:
+        at = urlsplit(url)
+        local = at.hostname in ("127.0.0.1", "::1", "localhost")
+        if at.scheme != "https" and not (at.scheme == "http" and local):
+            raise ValueError("the address of the service is https, or http on this machine")
+        if not token:
+            raise ValueError("the client needs a token")
+        self._http = httpx.{{ "AsyncClient" if asynchronous else "Client" }}(
+            base_url=url.rstrip("/"),
+            headers={"Authorization": f"Bearer {token}"},
+            timeout=timeout,
+            transport=transport,
+            follow_redirects=False,
+        )
+
+    {{ fn }} close(self) -> None:
+        {{ go }}self._http.{{ "aclose" if asynchronous else "close" }}()
+
+    {{ fn }} {{ "__aenter__" if asynchronous else "__enter__" }}(self) -> Client:
+        return self
+
+    {{ fn }} {{ "__aexit__" if asynchronous else "__exit__" }}(
+        self,
+        kind: type[BaseException] | None,
+        error: BaseException | None,
+        trace: TracebackType | None,
+    ) -> None:
+        {{ go }}self.close()
+
+    {{ fn }} _send(
+        self,
+        method: str,
+        path: str,
+        *,
+        query: dict[str, object] | None = None,
+        headers: dict[str, object] | None = None,
+        body: BaseModel | None = None,
+    ) -> httpx.Response:
+        sent = {k: _word(v) for k, v in (headers or {}).items() if v is not None}
+        content = None
+        if body is not None:
+            sent["Content-Type"] = "application/json"
+            content = body.model_dump_json(by_alias=True, exclude_none=True)
+        answer = {{ go }}self._http.request(
+            method,
+            path,
+            params={k: _word(v) for k, v in (query or {}).items() if v is not None},
+            headers=sent,
+            content=content,
+        )
+        if answer.is_success:
+            return answer
+{% if problem %}
+        try:
+            problem = {{ problem }}.model_validate_json(answer.content)
+        except ValidationError:
+            problem = None
+        raise RefusedError(answer.status_code, problem, answer.text)
+{% else %}
+        raise RefusedError(answer.status_code, None, answer.text)
+{% endif %}
+{% for c in calls %}
+
+    {{ fn }} {{ c.name }}(
+        self,
+{% if c.body %}
+        body: {{ c.body }},
+{% endif %}
+{% for p in c.params if p.required %}
+        {{ p.name }}: {{ p.ty }},
+{% endfor %}
+{% for p in c.params if not p.required %}
+{% if loop.first %}
+        *,
+{% endif %}
+        {{ p.name }}: {{ p.ty }} | None = None,
+{% endfor %}
+    ) -> {{ c.ty }}:
+        {{ c.doc }}
+        {{ "answer = " if c.answer != "none" else "" }}{{ go }}self._send(
+            {{ c.method|goquote }},
+            {{ c.url }},
+{% for place in ["query", "header"] %}
+{% for p in c.params if p.place == place %}
+{% if loop.first %}
+            {{ "query" if place == "query" else "headers" }}={
+{% endif %}
+                {{ p.wire|goquote }}: {{ p.name }},
+{% if loop.last %}
+            },
+{% endif %}
+{% endfor %}
+{% endfor %}
+{% if c.body %}
+            body=body,
+{% endif %}
+        )
+{% if c.answer == "text" %}
+        return answer.text
+{% elif c.answer == "json" and c.ty in named %}
+        return {{ c.ty }}.model_validate_json(answer.content)
+{% elif c.answer == "json" %}
+        return TypeAdapter[{{ c.ty }}]({{ c.ty }}).validate_json(answer.content)
+{% endif %}
+{% endfor %}

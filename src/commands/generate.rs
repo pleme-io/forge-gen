@@ -733,6 +733,7 @@ struct OpenApiTask {
     output_dir: String,
     template_dir: Option<String>,
     additional_properties: Option<String>,
+    global_properties: Option<String>,
     git_user_id: Option<String>,
     git_repo_id: Option<String>,
 }
@@ -795,6 +796,11 @@ impl TaskRunner for OpenApiTask {
             "--additional-properties",
             self.additional_properties.as_ref(),
         );
+        push_optional(
+            &mut args,
+            "--global-property",
+            self.global_properties.as_ref(),
+        );
         args
     }
 }
@@ -812,6 +818,7 @@ fn build_openapi_task(name: &str, category: &'static str, config: &GenerateConfi
         spec: config.spec.clone(),
         output_dir: out,
         template_dir: options.template_dir,
+        global_properties: merge_additional_properties(None, &options.global_properties),
         additional_properties: merge_additional_properties(
             config.openapi_additional_properties.as_ref(),
             &options.additional_properties,
@@ -1164,6 +1171,7 @@ mod tests {
             spec: "api.yaml".to_string(),
             output_dir: "./out/sdk/go".to_string(),
             template_dir: None,
+            global_properties: None,
             additional_properties: None,
             git_user_id: None,
             git_repo_id: None,
@@ -1183,6 +1191,7 @@ mod tests {
             spec: "spec.yaml".to_string(),
             output_dir: "./out/sdk/python".to_string(),
             template_dir: None,
+            global_properties: None,
             additional_properties: None,
             git_user_id: None,
             git_repo_id: None,
@@ -1203,6 +1212,25 @@ mod tests {
     }
 
     #[test]
+    fn a_global_property_of_a_target_reaches_the_generator() {
+        let config = openapi_config(go_target(manifest::TargetOptions {
+                global_properties: BTreeMap::from([
+                    (String::from("modelDocs"), String::from("false")),
+                    (String::from("apiDocs"), String::from("false")),
+                ]),
+                ..manifest::TargetOptions::default()
+            }), None);
+        let args = build_openapi_task("go", "sdk", &config).build_args();
+        assert!(args.ends_with(&[
+            String::from("--global-property"),
+            String::from("apiDocs=false,modelDocs=false")
+        ]));
+        assert!(!build_openapi_task("python", "sdk", &config)
+            .build_args()
+            .contains(&String::from("--global-property")));
+    }
+
+    #[test]
     fn openapi_task_build_args_with_passthrough_flags() {
         let task = OpenApiTask {
             name: "go".to_string(),
@@ -1211,6 +1239,7 @@ mod tests {
             spec: "spec.json".to_string(),
             output_dir: "./out/sdk/go".to_string(),
             template_dir: None,
+            global_properties: None,
             additional_properties: Some(
                 "packageName=example,packageVersion=0.1.0,withGoMod=true".to_string(),
             ),
@@ -2167,6 +2196,7 @@ mod tests {
             spec: "spec.json".to_string(),
             output_dir: "./out/sdk/go".to_string(),
             template_dir: Some("/tpl/go".to_string()),
+            global_properties: None,
             additional_properties: None,
             git_user_id: None,
             git_repo_id: None,

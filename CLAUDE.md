@@ -110,11 +110,12 @@ aliases = ["mt"]
 |-------|-------|-----------|
 | `templateDir` (top level) | string path | `-t <dir>` for every target in `sdks`, `servers`, `schemas`, `docs` |
 | `<section>.templateDirs.<target>` | string path | `-t <dir>` for that target; wins over `templateDir` |
+| `<section>.globalProperties.<target>` | table of strings | `--global-property k=v,...` for that target, e.g. `modelDocs = "false"`; a `,` or `=` is refused |
 | `<section>.overrides.<target>` | string to string table | `--additional-properties k=v,...`, sorted by key, merged over `--additional-properties` from the CLI (manifest wins) |
 
 - Relative paths resolve against the manifest's directory. A missing directory is `ManifestError::TemplateDirMissing`, naming the field.
 - A key or value with `,` or `=` is `ManifestError::AdditionalPropertyDelimiter`, naming the section, target and key.
-- `templateDirs` / `overrides` on `iac`, `helm`, `mcp`, `grpc` or `completions` is `ManifestError::UnsupportedField`: those backends take no openapi-generator templates.
+- `templateDirs` / `overrides` / `globalProperties` on `iac`, `helm`, `mcp`, `grpc` or `completions` is `ManifestError::UnsupportedField`: those backends take no openapi-generator templates.
 - Without `overrides` for a target, the CLI `--additional-properties` string passes through verbatim.
 
 ## Native render targets (`forge-gen render`)

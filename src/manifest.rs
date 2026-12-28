@@ -88,15 +88,18 @@ pub struct TargetList {
     pub overrides: Option<BTreeMap<String, BTreeMap<String, String>>>,
     #[serde(default, rename = "templateDirs")]
     pub template_dirs: Option<BTreeMap<String, String>>,
+    #[serde(default, rename = "globalProperties")]
+    pub global_properties: Option<BTreeMap<String, BTreeMap<String, String>>>,
 }
 
 #[derive(Debug, PartialEq, Eq, thiserror::Error)]
 pub enum ManifestError {
     #[error("{field}: template directory {} does not exist", path.display())]
     TemplateDirMissing { field: String, path: PathBuf },
-    #[error("{section}.overrides.{target}: {key:?} must not contain ',' or '=' in its key or value")]
+    #[error("{section}.{field}.{target}: {key:?} must not contain ',' or '=' in its key or value")]
     AdditionalPropertyDelimiter {
         section: String,
+        field: &'static str,
         target: String,
         key: String,
     },
@@ -110,6 +113,7 @@ pub enum ManifestError {
 pub struct TargetOptions {
     pub template_dir: Option<String>,
     pub additional_properties: BTreeMap<String, String>,
+    pub global_properties: BTreeMap<String, String>,
 }
 
 #[derive(Debug, Default, Clone, PartialEq, Eq)]
@@ -129,13 +133,14 @@ impl OpenApiOptions {
         TargetOptions {
             template_dir: declared.template_dir.or_else(|| self.template_dir.clone()),
             additional_properties: declared.additional_properties,
+            global_properties: declared.global_properties,
         }
     }
 }
 
 const OPENAPI_SECTIONS: [&str; 4] = ["sdks", "servers", "schemas", "docs"];
 
-const OPENAPI_ONLY_FIELDS: [&str; 2] = ["overrides", "templateDirs"];
+const OPENAPI_ONLY_FIELDS: [&str; 3] = ["overrides", "templateDirs", "globalProperties"];
 
 fn openapi_sections(manifest: &Manifest) -> [(&'static str, &'static str, Option<&TargetList>); 4] {
     [
@@ -168,23 +173,31 @@ pub fn resolve_openapi_options(
                 .or_default()
                 .template_dir = Some(existing_dir(&field, manifest_dir, dir)?);
         }
-        for (target, properties) in list.overrides.iter().flatten() {
-            if let Some((key, _)) = properties
-                .iter()
-                .find(|(k, v)| [k, v].iter().any(|s| s.contains([',', '='])))
-            {
-                return Err(ManifestError::AdditionalPropertyDelimiter {
-                    section: section.to_string(),
-                    target: target.clone(),
-                    key: key.clone(),
-                });
+        for (field, tables) in [
+            ("overrides", list.overrides.as_ref()),
+            ("globalProperties", list.global_properties.as_ref()),
+        ] {
+            for (target, properties) in tables.into_iter().flatten() {
+                if let Some((key, _)) = properties
+                    .iter()
+                    .find(|(k, v)| [k, v].iter().any(|s| s.contains([',', '='])))
+                {
+                    return Err(ManifestError::AdditionalPropertyDelimiter {
+                        section: section.to_string(),
+                        field,
+                        target: target.clone(),
+                        key: key.clone(),
+                    });
+                }
+                let of = options
+                    .targets
+                    .entry((category.to_string(), target.clone()))
+                    .or_default();
+                match field {
+                    "overrides" => of.additional_properties.clone_from(properties),
+                    _ => of.global_properties.clone_from(properties),
+                }
             }
-            options
-                .targets
-                .entry((category.to_string(), target.clone()))
-                .or_default()
-                .additional_properties
-                .clone_from(properties);
         }
     }
     Ok(options)
@@ -1045,6 +1058,7 @@ grouping = "tag"
             targets: vec![String::from("java")],
             overrides: None,
             template_dirs: None,
+            global_properties: None,
         };
         let result = parse_csv_or(Some("go"), Some(&tl));
         assert_eq!(result, vec!["go"]);
@@ -1056,6 +1070,7 @@ grouping = "tag"
             targets: vec![String::from("java"), String::from("kotlin")],
             overrides: None,
             template_dirs: None,
+            global_properties: None,
         };
         let result = parse_csv_or(None, Some(&tl));
         assert_eq!(result, vec!["java", "kotlin"]);
@@ -1845,6 +1860,26 @@ markdown = "templates/markdown"
     }
 
     #[test]
+    fn resolve_global_properties_per_target_and_refuse_a_delimiter() {
+        let m: Manifest = toml::from_str(
+            "[sdks]\ntargets = [\"python\", \"go\"]\n[sdks.globalProperties.python]\nmodelTests = \"false\"\n",
+        )
+        .unwrap();
+        let options = resolve_openapi_options(&m, Path::new(".")).unwrap();
+        assert_eq!(
+            options.for_target("sdk", "python").global_properties,
+            BTreeMap::from([(String::from("modelTests"), String::from("false"))])
+        );
+        assert!(options.for_target("sdk", "go").global_properties.is_empty());
+        let bad: Manifest = toml::from_str(
+            "[sdks]\ntargets = [\"python\"]\n[sdks.globalProperties.python]\nmodels = \"A,B\"\n",
+        )
+        .unwrap();
+        let why = resolve_openapi_options(&bad, Path::new(".")).unwrap_err().to_string();
+        assert!(why.starts_with("sdks.globalProperties.python: \"models\""), "{why}");
+    }
+
+    #[test]
     fn resolve_absolute_template_dir_is_kept() {
         let dir = scratch_dir("resolve_absolute_template_dir");
         let m: Manifest =
@@ -1917,6 +1952,7 @@ markdown = "templates/markdown"
                 delimiter_error(line),
                 Err(ManifestError::AdditionalPropertyDelimiter {
                     section: String::from("servers"),
+                    field: "overrides",
                     target: String::from("rust-axum"),
                     key: String::from(key),
                 }),

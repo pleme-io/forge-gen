@@ -10,7 +10,7 @@ pub struct PythonClient;
 
 const RESERVED: &[&str] = &[
     "Any", "BaseModel", "Client", "ConfigDict", "Field", "Final", "Literal", "OPERATIONS",
-    "Operation", "RefusedError", "StrEnum", "TypeAdapter", "None", "True", "False",
+    "Operation", "RefusedError", "Iterator", "AsyncIterator", "StrEnum", "TypeAdapter", "None", "True", "False",
 ];
 
 const KEYWORDS: &[&str] = &[
@@ -74,6 +74,8 @@ struct Call {
     ty: String,
     traits: Vec<(String, String)>,
 }
+
+const LAST_SEEN: &str = "last_event_id";
 
 struct Reader<'a> {
     input: &'a Path,
@@ -362,7 +364,7 @@ fn one_call(r: &Reader<'_>, path: &str, shared: Option<&Value>, method: &str, op
         },
     };
     let responses = get(op, "responses").and_then(Value::as_mapping).ok_or_else(|| r.no(&at, "has no responses"))?;
-    let (mut answer, mut ty, mut good) = ("none", String::from("None"), 0);
+    let (mut answer, mut ty, mut good, mut ends) = ("none", String::from("None"), 0, false);
     for (code, resp) in responses {
         let code = code.as_str().map(str::to_string).or_else(|| code.as_u64().map(|n| n.to_string())).unwrap_or_default();
         let content = r.json(&at, r.follow(&at, resp)?)?;
@@ -373,9 +375,19 @@ fn one_call(r: &Reader<'_>, path: &str, shared: Option<&Value>, method: &str, op
             }
             continue;
         }
+        if code == "204" && content.is_none() {
+            ends = true;
+            continue;
+        }
         good += 1;
         if let Some((kind, schema)) = content {
-            if kind == "application/json" {
+            if kind == "text/event-stream" {
+                if method != "get" || !params.iter().any(|p| p.name == LAST_SEEN) {
+                    return Err(r.no(&at, "a stream is read with get and takes the header Last-Event-ID, to go on after a cut"));
+                }
+                answer = "stream";
+                ty = r.ty(&at, schema, &mut found.answered)?;
+            } else if kind == "application/json" {
                 answer = "json";
                 ty = r.ty(&at, schema, &mut found.answered)?;
             } else {
@@ -384,7 +396,10 @@ fn one_call(r: &Reader<'_>, path: &str, shared: Option<&Value>, method: &str, op
             }
         }
     }
-    if good != 1 {
+    if answer == "stream" && !ends {
+        return Err(r.no(&at, "a stream answers 204 when nothing comes after the last one"));
+    }
+    if good + usize::from(ends && answer != "stream") != 1 {
         return Err(r.no(&at, "needs one answer that is a success"));
     }
     let traits = op
@@ -524,7 +539,8 @@ fn plan(input: &Path, properties: &BTreeMap<String, String>) -> Result<Plan, Ren
             "literal": used("Literal") || !traits.is_empty(),
             "field": models.iter().flat_map(|m| &m.members).any(|m| m.line.contains(" = Field(")),
             "enums": models.iter().any(|m| m.kind == "enum"),
-            "lists": found.calls.iter().any(|c| c.answer == "json" && !every.contains(&c.ty)),
+            "lists": found.calls.iter().any(|c| ["json", "stream"].contains(&c.answer) && !every.contains(&c.ty)),
+            "streams": found.calls.iter().any(|c| c.answer == "stream"),
             "path": found.calls.iter().any(|c| c.params.iter().any(|p| p.place == "path")),
         },
         "models": models,

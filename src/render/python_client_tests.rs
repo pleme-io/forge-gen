@@ -80,6 +80,16 @@ fn async_awaits_every_call() {
 }
 
 #[test]
+fn a_stream_is_a_loop_and_says_how_it_ends() {
+    let py = rendered(&spec(), &[]).unwrap();
+    assert!(py.contains(") -> Iterator[Thing]:") && py.contains("yield Thing.model_validate_json(one)"));
+    let py = rendered(&spec(), &[("mode", "async")]).unwrap();
+    assert!(py.contains(") -> AsyncIterator[Thing]:") && py.contains("async for one in self._follow("));
+    let py = rendered(&spec(), &[("operations", "getLabel")]).unwrap();
+    assert!(!py.contains("_follow") && !py.contains("import time") && !py.contains("Iterator"));
+}
+
+#[test]
 fn what_it_cannot_say_in_types_is_refused_by_name() {
     for (from, to, why) in [
         ("notes: {type: object}", "notes: {type: object, properties: {a: {type: string}}}", "Thing.notes: an object inside another needs a name"),
@@ -94,6 +104,8 @@ fn what_it_cannot_say_in_types_is_refused_by_name() {
         ("    delete:\n", "    options:\n", "options is not supported"),
         ("in: path, required: true", "in: cookie", "parameter name is in \"cookie\""),
         ("/things/{name}/label:", "/things/label:", "name is not in the path"),
+        ("        - {name: Last-Event-ID, in: header, schema: {type: string}}\n", "", "takes the header Last-Event-ID"),
+        ("        \"204\": {description: nothing comes after the last one}\n", "", "a stream answers 204"),
         ("text/plain: {schema: {type: string}}", "text/plain: {}", "content without a schema"),
         ("\"204\": {description: gone}", "\"404\": {description: gone}", "needs one answer that is a success"),
     ] {

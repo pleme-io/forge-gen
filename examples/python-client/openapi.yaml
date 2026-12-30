@@ -37,6 +37,18 @@ paths:
       responses:
         "204": {description: gone}
         "404": {$ref: "#/components/responses/Refused"}
+  /things/{name}/changes:
+    get:
+      operationId: followThing
+      summary: each change of a thing as it happens
+      x-effect: read
+      parameters:
+        - {name: name, in: path, required: true, schema: {type: string}}
+        - {name: Last-Event-ID, in: header, schema: {type: string}}
+      responses:
+        "200": {description: one event for each change, content: {text/event-stream: {schema: {$ref: "#/components/schemas/Thing"}}}}
+        "204": {description: nothing comes after the last one}
+        "404": {$ref: "#/components/responses/Refused"}
   /things/{name}/label:
     get:
       operationId: getLabel

@@ -4,6 +4,10 @@
 
 from __future__ import annotations
 
+{% if uses.streams %}
+{{ "import asyncio" if asynchronous else "import time" }}
+from collections.abc import {{ "AsyncIterator" if asynchronous else "Iterator" }}
+{% endif %}
 from dataclasses import dataclass
 {% if uses.date or uses.datetime %}
 from datetime import {% if uses.date %}date{% if uses.datetime %}, {% endif %}{% endif %}{% if uses.datetime %}datetime{% endif %}
@@ -22,6 +26,10 @@ from pydantic import BaseModel, ConfigDict{% if uses.field %}, Field{% endif %}{
 
 
 CONTRACT_VERSION: Final = {{ version|goquote }}
+{% if uses.streams %}
+FOLLOW_TRIES: Final = 5
+FOLLOW_PAUSE: Final = 1.0
+{% endif %}
 
 
 class _Answer(BaseModel):
@@ -175,14 +183,70 @@ class Client:
         )
         if answer.is_success:
             return answer
+        raise self._refused(answer)
+
+    @staticmethod
+    def _refused(answer: httpx.Response) -> RefusedError:
 {% if problem %}
         try:
             problem = {{ problem }}.model_validate_json(answer.content)
         except ValidationError:
             problem = None
-        raise RefusedError(answer.status_code, problem, answer.text)
+        return RefusedError(answer.status_code, problem, answer.text)
 {% else %}
-        raise RefusedError(answer.status_code, None, answer.text)
+        return RefusedError(answer.status_code, None, answer.text)
+{% endif %}
+{% if uses.streams %}
+
+    {{ fn }} _follow(
+        self,
+        path: str,
+        *,
+        query: dict[str, object] | None = None,
+        headers: dict[str, object] | None = None,
+    ) -> {{ "AsyncIterator" if asynchronous else "Iterator" }}[str]:
+        sent = {k: _word(v) for k, v in (headers or {}).items() if v is not None}
+        failed = 0
+        while True:
+            try:
+                {{ "async " if asynchronous else "" }}with self._http.stream(
+                    "GET",
+                    path,
+                    params={k: _word(v) for k, v in (query or {}).items() if v is not None},
+                    headers=sent,
+                ) as answer:
+                    if answer.status_code == 204:
+                        return
+                    if not answer.is_success:
+                        {{ go }}answer.{{ "aread" if asynchronous else "read" }}()
+                        raise self._refused(answer)
+                    seen, data = None, list[str]()
+                    {{ "async " if asynchronous else "" }}for line in answer.{{ "aiter_lines" if asynchronous else "iter_lines" }}():
+                        field, _, value = line.partition(":")
+                        value = value.removeprefix(" ")
+                        if field == "id":
+                            seen = value
+                        elif field == "data":
+                            data.append(value)
+                        elif not line:
+                            if data:
+                                failed = 0
+                                if seen is not None:
+                                    sent["Last-Event-ID"] = seen
+                                yield "\n".join(data)
+                            data = []
+                failed += 1
+                if failed > FOLLOW_TRIES:
+                    raise httpx.RemoteProtocolError("the stream closes again and again with nothing new")
+            except httpx.TransportError:
+                failed += 1
+                if failed > FOLLOW_TRIES:
+                    raise
+            except RefusedError as why:
+                failed += 1
+                if why.status < 500 or failed > FOLLOW_TRIES:
+                    raise
+            {{ "await asyncio" if asynchronous else "time" }}.sleep(FOLLOW_PAUSE * failed)
 {% endif %}
 {% for c in calls %}
 
@@ -200,8 +264,29 @@ class Client:
 {% endif %}
         {{ p.name }}: {{ p.ty }} | None = None,
 {% endfor %}
-    ) -> {{ c.ty }}:
+    ) -> {% if c.answer == "stream" %}{{ "AsyncIterator" if asynchronous else "Iterator" }}[{{ c.ty }}]{% else %}{{ c.ty }}{% endif %}:
         {{ c.doc }}
+{% if c.answer == "stream" %}
+        {{ "async " if asynchronous else "" }}for one in self._follow(
+            {{ c.url }},
+{% for place in ["query", "header"] %}
+{% for p in c.params if p.place == place %}
+{% if loop.first %}
+            {{ "query" if place == "query" else "headers" }}={
+{% endif %}
+                {{ p.wire|goquote }}: {{ p.name }},
+{% if loop.last %}
+            },
+{% endif %}
+{% endfor %}
+{% endfor %}
+        ):
+{% if c.ty in named %}
+            yield {{ c.ty }}.model_validate_json(one)
+{% else %}
+            yield TypeAdapter[{{ c.ty }}]({{ c.ty }}).validate_json(one)
+{% endif %}
+{% else %}
         {{ "answer = " if c.answer != "none" else "" }}{{ go }}self._send(
             {{ c.method|goquote }},
             {{ c.url }},
@@ -226,5 +311,6 @@ class Client:
         return {{ c.ty }}.model_validate_json(answer.content)
 {% elif c.answer == "json" %}
         return TypeAdapter[{{ c.ty }}]({{ c.ty }}).validate_json(answer.content)
+{% endif %}
 {% endif %}
 {% endfor %}

@@ -3,7 +3,7 @@ use std::fmt;
 use std::path::{Path, PathBuf};
 use std::time::Instant;
 
-use anyhow::{Context, Result, bail};
+use anyhow::{bail, Context, Result};
 use clap::Args as ClapArgs;
 use colored::Colorize;
 use tokio::process::Command;
@@ -55,26 +55,10 @@ async fn execute_task(
     let bin = which::which(&binary_name).ok();
 
     let success = if let Some(bin) = bin {
-        let mut cmd = Command::new(bin);
-        for arg in &args {
-            cmd.arg(arg);
-        }
-        let status = cmd
-            .stdout(std::process::Stdio::null())
-            .stderr(std::process::Stdio::piped())
-            .status()
-            .await
-            .with_context(|| format!("spawning {binary_name} for {name}"))?;
-        match (status.success(), then) {
+        let first = run_generator(&name, &binary_name, &bin, &args).await?;
+        match (first, then) {
             (true, Some((next, next_args))) => match which::which(&next) {
-                Ok(bin) => Command::new(bin)
-                    .args(&next_args)
-                    .stdout(std::process::Stdio::null())
-                    .stderr(std::process::Stdio::piped())
-                    .status()
-                    .await
-                    .with_context(|| format!("spawning {next} for {name}"))?
-                    .success(),
+                Ok(bin) => run_generator(&name, &next, &bin, &next_args).await?,
                 Err(_) => {
                     tracing::warn!(target = name, "{next} not found in PATH");
                     false
@@ -93,6 +77,39 @@ async fn execute_task(
         output_dir,
         success,
     })
+}
+
+/// How many of a failed generator's last lines are shown.
+const REASON_LINES: usize = 12;
+
+/// Run one generator to its end and say why when it fails. Both streams are read to the end:
+/// a generator whose pipe is closed under it fails for that alone.
+async fn run_generator(
+    name: &str,
+    binary: &str,
+    bin: &std::path::Path,
+    args: &[String],
+) -> Result<bool> {
+    let out = Command::new(bin)
+        .args(args)
+        .output()
+        .await
+        .with_context(|| format!("spawning {binary} for {name}"))?;
+    if !out.status.success() {
+        let said = [out.stdout, out.stderr].concat();
+        eprintln!(
+            "  {name}: {binary} ended with {}\n{}",
+            out.status,
+            last_lines(&said)
+        );
+    }
+    Ok(out.status.success())
+}
+
+fn last_lines(said: &[u8]) -> String {
+    let text = String::from_utf8_lossy(said);
+    let lines: Vec<&str> = text.lines().collect();
+    lines[lines.len().saturating_sub(REASON_LINES)..].join("\n")
 }
 
 /// Execute a task from a boxed trait object (used by both parallel and sequential paths).
@@ -451,7 +468,11 @@ impl fmt::Display for Drift {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::Missing(p) => write!(f, "missing: {} is rendered and not committed", p.display()),
-            Self::Stale(p) => write!(f, "stale: {} is committed and no longer rendered", p.display()),
+            Self::Stale(p) => write!(
+                f,
+                "stale: {} is committed and no longer rendered",
+                p.display()
+            ),
             Self::Changed(p) => write!(f, "changed: {} differs from its rendering", p.display()),
         }
     }
@@ -493,7 +514,9 @@ fn files_under(root: &Path, unit: &Path) -> Result<BTreeSet<PathBuf>> {
         if !dir.is_dir() {
             continue;
         }
-        for entry in std::fs::read_dir(&dir).with_context(|| format!("reading {}", dir.display()))? {
+        for entry in
+            std::fs::read_dir(&dir).with_context(|| format!("reading {}", dir.display()))?
+        {
             let path = entry?.path();
             if path.is_dir() {
                 pending.push(path);
@@ -654,7 +677,11 @@ fn twin_version(versions: Option<&String>, key: &str) -> Result<String> {
         .with_context(|| format!("--twin-versions names no {key}=x.y.z"))
 }
 
-fn build_teom_ir_task(name: &str, original_spec: &str, config: &GenerateConfig) -> Result<TeomIrTask> {
+fn build_teom_ir_task(
+    name: &str,
+    original_spec: &str,
+    config: &GenerateConfig,
+) -> Result<TeomIrTask> {
     let catalog = config
         .twin_catalog
         .clone()
@@ -1064,6 +1091,21 @@ fn build_completion_task(name: &str, config: &GenerateConfig) -> CompletionTask 
 mod tests {
     use super::*;
 
+    #[tokio::test]
+    async fn a_generator_that_writes_much_to_stderr_still_succeeds() {
+        let sh = which::which("sh").unwrap();
+        let loud = "i=0; while [ $i -lt 4000 ]; do echo aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa >&2 || exit 9; i=$((i+1)); done";
+        let args = ["-c".to_string(), loud.to_string()];
+        assert!(run_generator("x", "sh", &sh, &args).await.unwrap());
+        let args = ["-c".to_string(), "echo why >&2; exit 3".to_string()];
+        assert!(!run_generator("x", "sh", &sh, &args).await.unwrap());
+        assert_eq!(last_lines(b"a\nb\n"), "a\nb");
+        assert_eq!(
+            last_lines("x\n".repeat(40).as_bytes()).lines().count(),
+            REASON_LINES
+        );
+    }
+
     #[test]
     fn resolve_targets_empty_returns_empty() {
         assert!(resolve_targets(&[], Category::Sdk).is_empty());
@@ -1213,13 +1255,16 @@ mod tests {
 
     #[test]
     fn a_global_property_of_a_target_reaches_the_generator() {
-        let config = openapi_config(go_target(manifest::TargetOptions {
+        let config = openapi_config(
+            go_target(manifest::TargetOptions {
                 global_properties: BTreeMap::from([
                     (String::from("modelDocs"), String::from("false")),
                     (String::from("apiDocs"), String::from("false")),
                 ]),
                 ..manifest::TargetOptions::default()
-            }), None);
+            }),
+            None,
+        );
         let args = build_openapi_task("go", "sdk", &config).build_args();
         assert!(args.ends_with(&[
             String::from("--global-property"),
@@ -2153,7 +2198,9 @@ mod tests {
         assert_eq!(task.category(), "twin");
         let args = task.build_args();
         assert_eq!(&args[..3], &["teom-ir", "--spec", "api.yaml"]);
-        assert!(args.windows(2).any(|w| w == ["--group-by", "x-docs-category"]));
+        assert!(args
+            .windows(2)
+            .any(|w| w == ["--group-by", "x-docs-category"]));
         let (next, next_args) = task.then().unwrap();
         assert_eq!(next, "blue");
         assert_eq!(next_args[1], "/teom/bin/ir.b");
@@ -2166,11 +2213,17 @@ mod tests {
 
     #[test]
     fn teom_ir_task_without_versions_or_catalog_is_refused() {
-        let config = GenerateConfig { teom_home: Some(String::from("/t")), ..make_config() };
+        let config = GenerateConfig {
+            teom_home: Some(String::from("/t")),
+            ..make_config()
+        };
         assert!(build_teom_ir_task("teom-ir", "api.yaml", &config).is_err());
     }
 
-    fn openapi_config(options: manifest::OpenApiOptions, cli_props: Option<&str>) -> GenerateConfig {
+    fn openapi_config(
+        options: manifest::OpenApiOptions,
+        cli_props: Option<&str>,
+    ) -> GenerateConfig {
         GenerateConfig {
             spec: String::from("api.json"),
             output_dir: String::from("./out"),
@@ -2203,7 +2256,17 @@ mod tests {
         };
         assert_eq!(
             task.build_args(),
-            vec!["generate", "-i", "spec.json", "-g", "go", "-o", "./out/sdk/go", "-t", "/tpl/go"]
+            vec![
+                "generate",
+                "-i",
+                "spec.json",
+                "-g",
+                "go",
+                "-o",
+                "./out/sdk/go",
+                "-t",
+                "/tpl/go"
+            ]
         );
     }
 
@@ -2215,11 +2278,15 @@ mod tests {
         });
         let config = openapi_config(options, None);
         assert_eq!(
-            build_openapi_task("go", "sdk", &config).template_dir.as_deref(),
+            build_openapi_task("go", "sdk", &config)
+                .template_dir
+                .as_deref(),
             Some("/tpl/go")
         );
         assert_eq!(
-            build_openapi_task("python", "sdk", &config).template_dir.as_deref(),
+            build_openapi_task("python", "sdk", &config)
+                .template_dir
+                .as_deref(),
             Some("/tpl/default")
         );
     }
@@ -2264,7 +2331,10 @@ mod tests {
     fn build_openapi_task_without_overrides_keeps_cli_properties_verbatim() {
         let config = openapi_config(manifest::OpenApiOptions::default(), Some("zeta=1,alpha=2"));
         let task = build_openapi_task("go", "sdk", &config);
-        assert_eq!(task.additional_properties.as_deref(), Some("zeta=1,alpha=2"));
+        assert_eq!(
+            task.additional_properties.as_deref(),
+            Some("zeta=1,alpha=2")
+        );
         assert!(task.template_dir.is_none());
     }
 
@@ -2284,10 +2354,15 @@ mod tests {
 
     #[test]
     fn check_passes_when_the_committed_tree_equals_the_rendering() {
-        let files = [("sdk/go/client.go", "package api\n"), ("sdk/go/docs/A.md", "# A\n")];
+        let files = [
+            ("sdk/go/client.go", "package api\n"),
+            ("sdk/go/docs/A.md", "# A\n"),
+        ];
         let committed = tree(&files);
         let rendered = tree(&files);
-        assert!(drift(committed.path(), rendered.path(), &sdk_go()).unwrap().is_empty());
+        assert!(drift(committed.path(), rendered.path(), &sdk_go())
+            .unwrap()
+            .is_empty());
         assert!(lock(committed.path(), rendered.path(), &sdk_go()).is_ok());
     }
 
@@ -2300,7 +2375,10 @@ mod tests {
             vec![Drift::Changed(PathBuf::from("sdk/go/client.go"))]
         );
         let err = lock(committed.path(), rendered.path(), &sdk_go()).unwrap_err();
-        assert!(err.to_string().contains("1 generated file(s) drift"), "{err}");
+        assert!(
+            err.to_string().contains("1 generated file(s) drift"),
+            "{err}"
+        );
     }
 
     #[test]
